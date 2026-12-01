@@ -28,14 +28,14 @@ dotnet publish SETBoard.csproj `
 
 ## 版本号
 
-`version.json` 嵌入程序集，关于对话框与自动更新读取其中的 `version` 字段。本地构建可手动修改；CI 会在编译前自动写入。
+`version.json` 嵌入程序集，关于对话框与自动更新读取其中的 `version` 字段。本地构建可手动修改；CI 会在编译前按「已有 tag 最高版本 +1，且不低于 60」自动写入（形如 `60.1`、`61.1`）。
 
 ## CI 流水线
 
 ### GitHub Actions（`.github/workflows/release.yml`）
 
 - 触发：push 到 `main` / `master`，或手动运行
-- windows-latest → 写入版本号 `1.0.<run_number>` → 发布单文件 → 打 zip → 创建 GitHub Release（附 exe + zip）
+- windows-latest → 写入版本号（tag 最高版本 +1，从 60 起）→ 发布单文件 → 打 zip → 创建 GitHub Release（附 exe + zip）
 
 ## 官网与安装脚本
 

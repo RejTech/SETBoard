@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SETBoard — 把黑板装进触摸屏</title>
-<meta name="description" content="SETBoard 是为电子白板与触控一体机开发的轻量教学白板：压感笔锋、桌面批注、函数图像、三维几何与分页导出，落笔就跟手。" />
+<meta name="description" content="SETBoard 是为电子白板与触控一体机开发的轻量教学白板：压感笔锋、桌面批注、函数图像、三维几何、分页导出，支持深色 / 浅色模式与手机扫码班级联动，落笔就跟手。" />
 <meta name="theme-color" content="#FAFAF9" />
 <style>
   :root{
@@ -343,6 +343,63 @@
   }
   footer a:hover{color:var(--text)}
 
+  /* ---------- 60 冬季更新 ---------- */
+  .new-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:56px}
+  .new-card{
+    border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);
+    padding:26px;box-shadow:var(--shadow-sm);
+    transition:box-shadow .4s var(--ease), transform .5s var(--ease);
+  }
+  .new-card:hover{box-shadow:var(--shadow-lg);transform:translateY(-4px)}
+  .new-card-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+  .new-card-head h3{margin:0;font-size:19px;font-weight:650;letter-spacing:-.01em}
+  .new-card-head p{margin:4px 0 0;font-size:13px;color:var(--muted);line-height:1.6}
+  .theme-toggle{
+    display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:999px;
+    border:1px solid var(--line);background:var(--bg-alt);color:var(--text);cursor:pointer;
+    font-size:12.5px;font-weight:600;transition:border-color .25s,color .25s,background .25s;
+  }
+  .theme-toggle:hover{border-color:var(--accent);color:var(--accent)}
+  .tt-icon{font-size:14px;line-height:1}
+
+  .demo-board{
+    display:block;width:100%;height:auto;border-radius:12px;overflow:hidden;
+    --db-bg:#1E2530;--db-dot:rgba(255,255,255,.08);
+    --db-ink:#E8EDF3;--db-bar:#2A3340;--db-barborder:#3A4554;
+    --db-accent:#FF6B35;--db-hi:rgba(251,191,36,.28);
+  }
+  .demo-board.is-light{
+    --db-bg:#FFFFFF;--db-dot:rgba(0,0,0,.07);
+    --db-ink:#2D3748;--db-bar:#FFFFFF;--db-barborder:#D0D5DB;
+    --db-accent:#E85A28;--db-hi:rgba(251,191,36,.22);
+  }
+  .demo-board-svg{display:block;width:100%;height:auto}
+
+  .demo-link{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:center}
+  .phone{
+    position:relative;width:200px;height:400px;border-radius:34px;background:#111827;
+    padding:12px;box-shadow:0 14px 40px rgba(0,0,0,.18),inset 0 0 0 2px rgba(255,255,255,.06);
+  }
+  .phone-notch{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:70px;height:18px;border-radius:0 0 14px 14px;background:#111827;z-index:2}
+  .phone-screen{
+    width:100%;height:100%;border-radius:24px;background:#f2f6f9;
+    padding:32px 16px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden;
+  }
+  .ph-title{font-size:14px;font-weight:600;color:#16242e;text-align:center;margin-top:4px}
+  .ph-status{font-size:11px;color:#5c7284;text-align:center}
+  .ph-status b{color:#1a6fb0;font-weight:600}
+  .ph-pager{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ph-pager button{border:1px solid #d5e0e8;border-radius:12px;padding:14px 0;font-size:15px;font-weight:600;background:#fff;color:#16242e}
+  .ph-pager button.primary{background:#1a6fb0;color:#fff;border-color:transparent}
+  .ph-pager button:disabled{opacity:.5}
+  .ph-upload{border:2px dashed #d5e0e8;border-radius:12px;padding:12px 8px;text-align:center;font-size:11px;color:#5c7284;background:#fff;margin-top:2px}
+  .ph-hint{font-size:9.5px;color:#9fb4c1;text-align:center;line-height:1.5;margin-top:auto}
+  .qr-panel{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .qr{width:132px;height:132px;padding:10px;background:#fff;border-radius:12px;box-shadow:var(--shadow-sm)}
+  .qr svg{width:100%;height:100%;display:block}
+  .qr rect{fill:#16242e}
+  .qr-label{font-size:12px;color:var(--muted);letter-spacing:.08em}
+
   /* ---------- 响应式 ---------- */
   @media (max-width:1080px){
     .hero-visual{width:82vw;opacity:.6}
@@ -365,6 +422,8 @@
     .spec-grid{grid-template-columns:1fr;column-gap:0}
     .license-copy{grid-template-columns:1fr;gap:32px}
     .license-links{justify-content:flex-start}
+    .new-grid{grid-template-columns:1fr}
+    .demo-link{grid-template-columns:1fr;justify-items:center}
   }
   @media (prefers-reduced-motion:reduce){
     html{scroll-behavior:auto}
@@ -381,6 +440,7 @@
   <nav class="topnav" aria-label="页面导航">
     <a href="#ink">笔锋</a>
     <a href="#features">功能</a>
+    <a href="#new">更新</a>
     <a href="#promo">宣传片</a>
     <a href="#class">课堂</a>
     <a href="#spec">规格</a>
@@ -395,7 +455,7 @@
     <div class="hero-copy">
       <p class="eyebrow mono">Windows · 触屏教学白板</p>
       <h1>把黑板<br>装进<em>触摸屏</em></h1>
-      <p class="lede">为电子白板与触控一体机而写：落笔即刻出墨，压感带出笔锋；函数、三维几何、图片与桌面批注都留在同一套简洁工具里。PPT 放映时自动进入批注，笔迹跟着幻灯片一起翻页。</p>
+      <p class="lede">为电子白板与触控一体机而写：落笔即刻出墨，压感带出笔锋；函数、三维几何、图片与桌面批注都留在同一套简洁工具里。新增浅色模式与班级联动——手机扫码即可远程翻页、把照片投到白板，PPT 放映时批注随页同步。</p>
       <div class="actions">
         <button class="btn btn-primary" type="button" data-install>一键安装</button>
         <a class="btn btn-line" href="install.ps1" download="install.ps1">下载安装脚本</a>
@@ -509,6 +569,85 @@
     </div>
   </section>
 
+  <!-- 60 冬季更新 -->
+  <section id="new">
+    <div class="wrap">
+      <p class="kicker mono" data-reveal>60 · 冬季更新</p>
+      <h2 data-reveal>浅色模式 + 班级联动，<br>课堂更亮，也更远</h2>
+      <p class="sub" data-reveal>工具栏、桌面浮窗、批注条与白板背景统一深 / 浅色；手机扫码即可远程翻页、把照片投到白板——PPT 放映时也能同步翻页与批注，全程不用装 App。</p>
+
+      <div class="new-grid">
+        <!-- 浅色模式：可点击切换的实时演示 -->
+        <div class="new-card" data-reveal>
+          <div class="new-card-head">
+            <div>
+              <h3>浅色模式</h3>
+              <p>一键切换，整套界面与板面同步变亮</p>
+            </div>
+            <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="切换演示的深 / 浅色">
+              <span class="tt-icon">☀</span><span class="tt-label">浅色</span>
+            </button>
+          </div>
+          <div class="demo-board" id="lightDemo">
+            <svg class="demo-board-svg" viewBox="0 0 600 380" role="img" aria-label="SETBoard 浅色 / 深色模式切换演示">
+              <defs>
+                <pattern id="ld-dots" width="26" height="26" patternUnits="userSpaceOnUse">
+                  <circle cx="2" cy="2" r="1.3" fill="var(--db-dot)" />
+                </pattern>
+              </defs>
+              <rect x="0" y="0" width="600" height="380" rx="16" fill="var(--db-bg)" />
+              <rect x="0" y="0" width="600" height="380" rx="16" fill="url(#ld-dots)" />
+              <rect x="8" y="8" width="584" height="364" rx="11" fill="none" stroke="var(--db-barborder)" stroke-width="1.2" />
+              <path d="M70 150 L300 146" stroke="var(--db-hi)" stroke-width="34" stroke-linecap="round" />
+              <path d="M70 150 c 8 -26 20 -38 26 -14 c 5 20 -9 46 4 46 c 11 0 16 -24 23 -22 c 7 2 3 22 12 22" fill="none" stroke="var(--db-ink)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M340 300 L540 300" stroke="var(--db-barborder)" stroke-width="1.6" />
+              <path d="M350 290 C400 250 470 230 535 170" fill="none" stroke="var(--db-accent)" stroke-width="3.2" stroke-linecap="round" />
+              <circle cx="445" cy="248" r="4.5" fill="var(--db-accent)" />
+              <g>
+                <rect x="150" y="312" width="300" height="46" rx="23" fill="var(--db-bar)" stroke="var(--db-barborder)" />
+                <rect x="172" y="326" width="18" height="18" rx="5" fill="var(--db-accent)" />
+                <rect x="200" y="326" width="18" height="18" rx="5" fill="#FBBF24" />
+                <rect x="228" y="326" width="18" height="18" rx="5" fill="#3B82F6" />
+                <rect x="256" y="326" width="18" height="18" rx="5" fill="var(--db-ink)" opacity=".85" />
+                <rect x="284" y="326" width="18" height="18" rx="5" fill="var(--db-barborder)" />
+                <rect x="320" y="332" width="110" height="6" rx="3" fill="var(--db-barborder)" />
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- 班级联动：手机端界面 + 二维码 -->
+        <div class="new-card" data-reveal>
+          <div class="new-card-head">
+            <div>
+              <h3>班级联动</h3>
+              <p>手机扫码，远程翻页、拍照上传到白板</p>
+            </div>
+          </div>
+          <div class="demo-link">
+            <div class="phone" aria-label="手机端班级联动界面示意">
+              <div class="phone-notch"></div>
+              <div class="phone-screen">
+                <div class="ph-title">SETBoard 班级联动</div>
+                <div class="ph-status">当前模式：<b>白板</b> · 第 <b>3</b> / 12 页</div>
+                <div class="ph-pager">
+                  <button type="button" disabled>上一页</button>
+                  <button type="button" class="primary">下一页</button>
+                </div>
+                <div class="ph-upload"><span>拍照 / 上传照片到白板</span></div>
+                <div class="ph-hint">照片上传到电脑并插入当前页<br>手机与电脑连同一网络</div>
+              </div>
+            </div>
+            <div class="qr-panel">
+              <div class="qr"><svg id="qrMock" role="img" aria-label="班级联动连接二维码示意"></svg></div>
+              <div class="qr-label">扫码连接</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- 笔锋 -->
   <section id="ink">
     <div class="wrap">
@@ -573,7 +712,8 @@
         <div class="row" data-reveal><span class="no mono">01</span><h3>随手板书</h3><p>无限画布配合滚轮缩放、中键平移、双指捏合；点阵背景可按需开关。笔尖落下时自动屏蔽手掌或手指，手掌压在板上也不会误画。</p></div>
         <div class="row" data-reveal><span class="no mono">02</span><h3>桌面批注</h3><p>最小化后保留浮动入口，点开即进入全屏透明批注层；图标化工具栏与二级面板和白板一致。选中「穿透」工具即可直接操作下层窗口，笔迹始终保留，再选其他工具立即恢复书写。</p></div>
         <div class="row" data-reveal><span class="no mono">03</span><h3>分页与导出</h3><p>一节课多页白板，支持撤销重做；整页导出 PNG，或存成 .setb 文件下次继续。橡皮菜单可滑动清页，误操作仍能撤销；底栏「清空」一键重置全部页面，带确认防误触。</p></div>
-        <div class="row" data-reveal><span class="no mono">04</span><h3>PPT 模式</h3><p>检测到 PowerPoint / WPS 放映，自动收起白板进入批注并穿透；翻页时笔迹按页保存、回页恢复，下一页是全新笔迹层。屏幕两角各有圆形翻页浮钮，书写、翻页、结束放映都不用离开讲台。</p></div>
+        <div class="row" data-reveal><span class="no mono">04</span><h3>PPT 模式</h3><p>检测到 PowerPoint / WPS 放映，自动收起白板进入批注并穿透；翻页时笔迹按页保存、回页恢复，下一页是全新笔迹层。屏幕两角各有圆形翻页浮钮；开启班级联动后，手机扫码即可在教室任何位置遥控翻页，页码与批注层实时同步。</p></div>
+        <div class="row" data-reveal><span class="no mono">05</span><h3>班级联动</h3><p>手机扫码连接白板，不用安装 App：远程上一页 / 下一页，拍照或选图直接上传到当前页。白板模式下可把学生作品拍照投到板上；PPT 模式下只保留翻页，批注随幻灯片同步。手机与电脑连同一网络即可，服务在后台静默启动，不拖慢开机。</p></div>
       </div>
     </div>
   </section>
@@ -586,7 +726,7 @@
 
       <div class="spec-grid">
         <dl data-reveal><div><dt>系统</dt><dd>Windows 10 / 11</dd></div><div><dt>框架</dt><dd>Avalonia 12 · .NET 9</dd></div><div><dt>输入</dt><dd>触控笔 / 手指 / 鼠标</dd></div><div><dt>输入通道</dt><dd>Win32 WM_POINTER · WM_TOUCH 直读</dd></div></dl>
-        <dl data-reveal><div><dt>基础工具</dt><dd>移动 · 书写 · 荧光 · 橡皮 · 选择 · 填色 · 穿透</dd></div><div><dt>插入</dt><dd>5 种形状 · 函数 · 6 种三维体 · 图片</dd></div><div><dt>颜色 / 粗细</dt><dd>10 色快捷板 + 自定义色 · 1–16 级</dd></div><div><dt>对象操作</dt><dd>移动 · 等比缩放 · 三维旋转 · 单面填色</dd></div><div><dt>数学功能</dt><dd>LaTeX · 多曲线 · 5 类预设 · 交点坐标</dd></div><div><dt>PPT 联动</dt><dd>放映自动批注 · 笔迹随页 · 双角翻页浮钮</dd></div><div><dt>常驻与更新</dt><dd>单实例 · 进程互守 · 脚本化自动更新</dd></div><div><dt>文件 / 发布</dt><dd>.setb · PNG · Windows 单文件绿色版</dd></div></dl>
+        <dl data-reveal><div><dt>基础工具</dt><dd>移动 · 书写 · 荧光 · 橡皮 · 选择 · 填色 · 穿透</dd></div><div><dt>插入</dt><dd>5 种形状 · 函数 · 6 种三维体 · 图片</dd></div><div><dt>颜色 / 粗细</dt><dd>10 色快捷板 + 自定义色 · 1–16 级</dd></div><div><dt>主题</dt><dd>深色 / 浅色一键切换（工具栏 · 浮窗 · 批注条 · 板面）</dd></div><div><dt>对象操作</dt><dd>移动 · 等比缩放 · 三维旋转 · 单面填色</dd></div><div><dt>数学功能</dt><dd>LaTeX · 多曲线 · 5 类预设 · 交点坐标</dd></div><div><dt>PPT 联动</dt><dd>放映自动批注 · 笔迹随页 · 双角翻页浮钮</dd></div><div><dt>班级联动</dt><dd>手机扫码遥控翻页 · 拍照上传到当前页</dd></div><div><dt>常驻与更新</dt><dd>单实例 · 进程互守 · 脚本化自动更新</dd></div><div><dt>文件 / 发布</dt><dd>.setb · PNG · Windows 单文件绿色版</dd></div></dl>
       </div>
     </div>
   </section>
@@ -728,6 +868,50 @@
       copyBtn.textContent = "已复制";
       setTimeout(() => { copyBtn.textContent = "复制"; }, 1600);
     });
+  }
+
+  // 60 冬季更新：浅色模式演示切换
+  const lightDemo = document.getElementById("lightDemo");
+  const themeToggle = document.getElementById("themeToggle");
+  if (lightDemo && themeToggle) {
+    const setLight = (light) => {
+      lightDemo.classList.toggle("is-light", light);
+      themeToggle.querySelector(".tt-label").textContent = light ? "深色" : "浅色";
+      themeToggle.querySelector(".tt-icon").textContent = light ? "☾" : "☀";
+      themeToggle.setAttribute("aria-pressed", String(light));
+    };
+    themeToggle.addEventListener("click", () => setLight(!lightDemo.classList.contains("is-light")));
+  }
+
+  // 60 冬季更新：生成班级联动示意二维码（仅视觉演示，非真实可扫）
+  const qr = document.getElementById("qrMock");
+  if (qr) {
+    const N = 21, S = 8;
+    const svgNS = "http://www.w3.org/2000/svg";
+    qr.setAttribute("viewBox", "0 0 " + (N * S) + " " + (N * S));
+    let seed = 1337;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const isFinder = (x, y) => (x < 7 && y < 7) || (x >= N - 7 && y < 7) || (x < 7 && y >= N - 7);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        let on = false;
+        if (isFinder(x, y)) {
+          const fx = x < 7 ? x : (x - (N - 7));
+          const fy = y < 7 ? y : (y - (N - 7));
+          on = (fx === 0 || fx === 6 || fy === 0 || fy === 6) || (fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4);
+        } else {
+          on = rnd() < 0.46;
+        }
+        if (on) {
+          const r = document.createElementNS(svgNS, "rect");
+          r.setAttribute("x", x * S);
+          r.setAttribute("y", y * S);
+          r.setAttribute("width", S);
+          r.setAttribute("height", S);
+          qr.appendChild(r);
+        }
+      }
+    }
   }
 })();
 </script>

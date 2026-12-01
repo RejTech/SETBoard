@@ -15,15 +15,33 @@ jobs:
     steps:
       - name: 检出源码
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 安装 .NET 9
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
 
+      - name: 拉取全部标签
+        run: git fetch --tags --force --quiet
+        shell: pwsh
+
       - name: 写入版本号
         run: |
-          $version = "${{ github.run_number }}.1"
+          # 以已有 tag 的最高版本号为基准递增，并从 60 起号（不再依赖 run_number）
+          $versions = git tag --list "v*" |
+            ForEach-Object { $_.Substring(1) } |
+            Where-Object { $_ -match '^\d+\.\d+$' } |
+            ForEach-Object { [version]$_ }
+
+          $major = if ($versions) {
+            ($versions | Sort-Object -Descending | Select-Object -First 1).Major
+          } else { 59 }
+
+          $next = [int][math]::Max($major + 1, 60)
+          $version = "$next.1"
+
           $json = @{ version = $version } | ConvertTo-Json
           [System.IO.File]::WriteAllText("$PWD/version.json", $json, (New-Object System.Text.UTF8Encoding($false)))
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
