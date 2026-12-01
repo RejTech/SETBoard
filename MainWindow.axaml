@@ -8,28 +8,21 @@
         MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         WindowState="FullScreen"
-        Background="#0C1B24"
-        RequestedThemeVariant="Dark"
+        Background="{DynamicResource AppWindowBg}"
         FontFamily="Microsoft YaHei UI, Microsoft YaHei, Segoe UI"
         KeyDown="OnWindowKeyDown">
 
   <Window.Styles>
     <!-- 底部悬浮面板：胶囊型磨砂玻璃（静态磨砂，不做实时采样，零额外渲染开销） -->
     <Style Selector="ContentControl.panel">
-      <Setter Property="Background">
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-          <GradientStop Offset="0" Color="#CD243441" />
-          <GradientStop Offset="0.55" Color="#C0192733" />
-          <GradientStop Offset="1" Color="#D8111B25" />
-        </LinearGradientBrush>
-      </Setter>
+      <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
       <Setter Property="Padding" Value="6" />
       <Setter Property="Template">
         <ControlTemplate>
           <Panel>
             <!-- 玻璃底 + 外阴影 + 顶部内高光 -->
             <Border Background="{TemplateBinding Background}"
-                    BorderBrush="#30FFFFFF"
+                    BorderBrush="{DynamicResource PanelBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="{TemplateBinding CornerRadius}"
                     BoxShadow="0 12 30 0 #70000000, inset 0 1 0 0 #26FFFFFF" />
@@ -48,7 +41,7 @@
     <Style Selector="Border.divider">
       <Setter Property="Width" Value="1" />
       <Setter Property="Height" Value="24" />
-      <Setter Property="Background" Value="#33424D" />
+      <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
       <Setter Property="Margin" Value="5,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -61,7 +54,7 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="29" />
-      <Setter Property="Foreground" Value="#B9C8D3" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolFgBrush}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
@@ -73,18 +66,18 @@
       </Setter>
     </Style>
     <Style Selector="Button.tool:pointerover">
-      <Setter Property="Background" Value="#2A3842" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolHoverFgBrush}" />
     </Style>
     <Style Selector="Button.tool:pressed">
-      <Setter Property="Background" Value="#22303A" />
+      <Setter Property="Background" Value="{DynamicResource ToolPressedBgBrush}" />
     </Style>
     <Style Selector="Button.tool.active">
-      <Setter Property="Background" Value="#33424E" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="{DynamicResource ToolActiveBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolActiveFgBrush}" />
     </Style>
     <Style Selector="Button.tool.active:pointerover">
-      <Setter Property="Background" Value="#3B4B58" />
+      <Setter Property="Background" Value="{DynamicResource ToolActiveHoverBgBrush}" />
     </Style>
     <Style Selector="Button.tool:disabled">
       <Setter Property="Opacity" Value="0.32" />
@@ -116,7 +109,7 @@
       <Setter Property="Width" Value="22" />
       <Setter Property="Height" Value="22" />
       <Setter Property="Stretch" Value="Uniform" />
-      <Setter Property="Stroke" Value="#C3D1DB" />
+      <Setter Property="Stroke" Value="{DynamicResource IconStrokeBrush}" />
       <Setter Property="StrokeThickness" Value="1.7" />
       <Setter Property="StrokeLineCap" Value="Round" />
       <Setter Property="StrokeJoin" Value="Round" />
@@ -124,10 +117,10 @@
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.tool.active Path.icon">
-      <Setter Property="Stroke" Value="#FFFFFF" />
+      <Setter Property="Stroke" Value="{DynamicResource IconActiveStrokeBrush}" />
     </Style>
     <Style Selector="Button.tool:pointerover Path.icon">
-      <Setter Property="Stroke" Value="#FFFFFF" />
+      <Setter Property="Stroke" Value="{DynamicResource IconHoverStrokeBrush}" />
     </Style>
 
     <Style Selector="TextBlock.label">
@@ -144,7 +137,7 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="23" />
-      <Setter Property="Foreground" Value="#B9C8D3" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolFgBrush}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Cursor" Value="Hand" />
@@ -156,11 +149,11 @@
       </Setter>
     </Style>
     <Style Selector="Button.pager:pointerover">
-      <Setter Property="Background" Value="#2A3842" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolHoverFgBrush}" />
     </Style>
     <Style Selector="Button.pager:pressed">
-      <Setter Property="Background" Value="#22303A" />
+      <Setter Property="Background" Value="{DynamicResource ToolPressedBgBrush}" />
     </Style>
     <Style Selector="Button.pager:disabled">
       <Setter Property="Opacity" Value="0.3" />
@@ -216,7 +209,7 @@
       <Setter Property="RenderTransform" Value="scale(1.12)" />
     </Style>
     <Style Selector="Button.swatch.active">
-      <Setter Property="BorderBrush" Value="#FFFFFF" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SwatchActiveBorderBrush}" />
       <Setter Property="RenderTransform" Value="scale(1.12)" />
     </Style>
 
@@ -245,16 +238,16 @@
       </Setter>
     </Style>
     <Style Selector="Button.shape:pointerover">
-      <Setter Property="Background" Value="#2A3842" />
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
     </Style>
     <Style Selector="Button.shape.active">
-      <Setter Property="Background" Value="#33424E" />
+      <Setter Property="Background" Value="{DynamicResource ToolActiveBgBrush}" />
     </Style>
     <Style Selector="Path.smallicon">
       <Setter Property="Width" Value="18" />
       <Setter Property="Height" Value="18" />
       <Setter Property="Stretch" Value="Uniform" />
-      <Setter Property="Stroke" Value="#C3D1DB" />
+      <Setter Property="Stroke" Value="{DynamicResource IconStrokeBrush}" />
       <Setter Property="StrokeThickness" Value="1.7" />
       <Setter Property="StrokeLineCap" Value="Round" />
       <Setter Property="StrokeJoin" Value="Round" />
@@ -262,7 +255,7 @@
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.shape.active Path.smallicon">
-      <Setter Property="Stroke" Value="#FFFFFF" />
+      <Setter Property="Stroke" Value="{DynamicResource IconActiveStrokeBrush}" />
     </Style>
 
     <!-- 右上角缩放 -->
@@ -282,36 +275,36 @@
       <Setter Property="Width" Value="110" />
       <Setter Property="Height" Value="96" />
       <Setter Property="Padding" Value="8" />
-      <Setter Property="Background" Value="#243440" />
-      <Setter Property="Foreground" Value="#E8EFF4" />
+      <Setter Property="Background" Value="{DynamicResource InsertBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
       <Setter Property="CornerRadius" Value="14" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.insertChoice:pointerover">
-      <Setter Property="Background" Value="#344C5D" />
+      <Setter Property="Background" Value="{DynamicResource InsertHoverBgBrush}" />
     </Style>
     <Style Selector="Button.zoom:pointerover">
-      <Setter Property="Background" Value="#2A3842" />
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
     </Style>
 
     <!-- 弹出菜单 -->
     <Style Selector="MenuFlyoutPresenter">
-      <Setter Property="Background" Value="#1E2A33" />
-      <Setter Property="BorderBrush" Value="#33424D" />
+      <Setter Property="Background" Value="{DynamicResource FlyoutBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="6" />
     </Style>
     <Style Selector="MenuItem">
-      <Setter Property="Foreground" Value="#D5DFE6" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Padding" Value="14,8" />
       <Setter Property="CornerRadius" Value="14" />
       <Setter Property="MinWidth" Value="260" />
     </Style>
     <Style Selector="MenuItem:pointerover">
-      <Setter Property="Background" Value="#2C3A45" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="Background" Value="{DynamicResource MenuHoverBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolHoverFgBrush}" />
     </Style>
   </Window.Styles>
 
@@ -329,12 +322,12 @@
     <Border HorizontalAlignment="Right"
             VerticalAlignment="Top"
             Margin="0,16,18,0"
-            Background="#B3152430"
-            BorderBrush="#2B3A45"
+            Background="{DynamicResource ZoomBadgeBgBrush}"
+            BorderBrush="{DynamicResource ZoomBadgeBorderBrush}"
             BorderThickness="1"
             CornerRadius="10">
       <Button x:Name="ZoomButton" Classes="zoom" Click="OnZoomResetClick">
-        <TextBlock x:Name="ZoomText" Text="100%" Foreground="#9FB4C1" FontSize="12" />
+        <TextBlock x:Name="ZoomText" Text="100%" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" />
       </Button>
     </Border>
 
@@ -368,10 +361,13 @@
                 <MenuItem Header="打开白板… (Ctrl+O)" Click="OnOpenClick" />
                 <MenuItem Header="保存白板… (Ctrl+S)" Click="OnSaveClick" />
                 <MenuItem Header="导出当前页为 PNG…" Click="OnExportClick" />
+                <MenuItem Header="保存为 UInK… (预览-慎用)" Click="OnUinkSaveClick" />
+                <MenuItem Header="打开 UInK… (预览-慎用)" Click="OnUinkOpenClick" />
                 <Separator />
                 <MenuItem Header="适应内容 (Ctrl+1)" Click="OnFitClick" />
                 <MenuItem Header="重置视图 (Ctrl+0)" Click="OnZoomResetClick" />
                 <MenuItem x:Name="GridMenuItem" Header="显示点阵" ToggleType="CheckBox" Click="OnGridMenuClick" />
+                <MenuItem x:Name="BackgroundModeMenuItem" Header="浅色模式" ToggleType="CheckBox" Click="OnBackgroundModeClick" />
                 <MenuItem x:Name="PptModeMenuItem" Header="PPT 模式（放映时自动批注）" ToggleType="CheckBox" IsChecked="True" Click="OnPptModeClick" />
                 <MenuItem Header="全屏 (F11)" Click="OnFullScreenClick" />
                 <Separator />
@@ -393,8 +389,10 @@
         </StackPanel>
       </ContentControl>
 
-      <!-- 中：工具 + 撤销恢复 / 墨水选项 -->
-      <StackPanel x:Name="ToolDock" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" Spacing="8">
+      <!-- 中：工具（主工具栏固定底部中央）+ 上浮的墨水/橡皮二级面板 -->
+      <Grid x:Name="ToolDock" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+        <!-- 二级面板独立定位：不参与主工具栏排版，弹出时主工具栏不会移动或闪烁 -->
+        <StackPanel x:Name="ToolPopupLayer" HorizontalAlignment="Center" VerticalAlignment="Bottom" Spacing="8">
         <ContentControl x:Name="InkOptions" Classes="panel" CornerRadius="20" HorizontalAlignment="Center" IsVisible="False">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="1" Margin="4,0">
             <StackPanel x:Name="ShapePicker" Orientation="Horizontal" Spacing="1" IsVisible="False">
@@ -458,7 +456,7 @@
 
             <!-- 粗细预览：线宽和颜色跟随当前笔 -->
             <Border Width="66" Height="34" CornerRadius="10"
-                    Background="#1B2833" BorderBrush="#2EFFFFFF" BorderThickness="1"
+                    Background="{DynamicResource PanelInnerBgBrush}" BorderBrush="{DynamicResource PanelInnerBorderBrush}" BorderThickness="1"
                     Margin="0,0,10,0" VerticalAlignment="Center">
               <Border x:Name="InkPreview" Width="46" Height="4" CornerRadius="2"
                       Background="#FFFFFF"
@@ -470,18 +468,19 @@
         <ContentControl x:Name="EraserOptions" Classes="panel" CornerRadius="20" HorizontalAlignment="Center" IsVisible="False">
           <StackPanel Spacing="2" Margin="14,4">
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Text="橡皮大小" Foreground="#E8EFF4" VerticalAlignment="Center" FontSize="13" />
+              <TextBlock Text="橡皮大小" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" FontSize="13" />
               <Slider x:Name="EraserSizeSlider" Minimum="6" Maximum="48" Value="14" Width="180" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Text="滑动清空本页" Foreground="#E8EFF4" VerticalAlignment="Center" FontSize="13" />
+              <TextBlock Text="滑动清空本页" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" FontSize="13" />
               <Slider x:Name="ClearPageSlider" Minimum="0" Maximum="100" Value="0" Width="210" />
               <TextBlock Text="→" Foreground="#FFB900" VerticalAlignment="Center" FontSize="19" />
             </StackPanel>
           </StackPanel>
         </ContentControl>
+        </StackPanel>
 
-        <ContentControl Classes="panel" CornerRadius="35" HorizontalAlignment="Center">
+        <ContentControl x:Name="ToolBarPanel" Classes="panel" CornerRadius="35" HorizontalAlignment="Center" VerticalAlignment="Bottom">
           <StackPanel Orientation="Horizontal">
             <Button x:Name="PanButton" Classes="tool" Tag="Pan" Click="OnToolClick">
               <StackPanel>
@@ -524,9 +523,9 @@
               </StackPanel>
               <Button.Flyout>
                 <Flyout Placement="Top">
-                  <Border Background="#1E2A33" BorderBrush="#33424D" BorderThickness="1" CornerRadius="18" Padding="14">
+                  <Border Background="{DynamicResource FlyoutBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="18" Padding="14">
                     <StackPanel Spacing="12">
-                      <TextBlock Text="插入内容" FontSize="14" Foreground="#A6BCCB" Margin="4,0" />
+                      <TextBlock Text="插入内容" FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" Margin="4,0" />
                       <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
                         <Button Grid.Row="0" Grid.Column="0" Classes="insertChoice" Click="OnShapeButtonClick">
                           <StackPanel Spacing="4" HorizontalAlignment="Center">
@@ -559,6 +558,13 @@
               </Button.Flyout>
             </Button>
 
+            <Button x:Name="MobileButton" Classes="tool" Click="OnMobileLinkClick">
+              <StackPanel>
+                <TextBlock Classes="icon" Text="&#xE8EA;" />
+                <TextBlock Classes="label" Text="班级联动" />
+              </StackPanel>
+            </Button>
+
             <Button x:Name="FillButton" Classes="tool" Tag="Fill" Click="OnToolClick">
               <StackPanel>
                 <Path Classes="icon" Data="M9.2 3.4l7.4 7.4-5.6 5.6a2.2 2.2 0 0 1-3.1 0l-4.3-4.3a2.2 2.2 0 0 1 0-3.1z M13 5.3L7.4 10.9 M19.3 14.1c1.1 1.5 1.9 2.7 1.9 3.6a1.9 1.9 0 0 1-3.8 0c0-.9.8-2.1 1.9-3.6z" />
@@ -583,7 +589,7 @@
             </Button>
           </StackPanel>
         </ContentControl>
-      </StackPanel>
+      </Grid>
 
       <!-- 右：页码导航 -->
       <ContentControl x:Name="PageDock" Grid.Column="2" Classes="panel" CornerRadius="29"
@@ -597,7 +603,7 @@
                      Width="58"
                      TextAlignment="Center"
                      VerticalAlignment="Center"
-                     Foreground="#D5DFE6"
+                     Foreground="{DynamicResource PrimaryTextBrush}"
                      FontSize="13" />
           <Button x:Name="NextPageButton" Classes="pager" Click="OnNextPageClick">
             <TextBlock Classes="chevron" Text="&#xE76C;" />
@@ -613,15 +619,15 @@
     <!-- 提示条 -->
     <Border x:Name="Toast"
             IsVisible="False"
-            Background="#F21D2A34"
-            BorderBrush="#3A4A56"
+            Background="{DynamicResource ToastBgBrush}"
+            BorderBrush="{DynamicResource ToastBorderBrush}"
             BorderThickness="1"
             CornerRadius="11"
             Padding="18,9"
             HorizontalAlignment="Center"
             VerticalAlignment="Top"
             Margin="0,18,0,0">
-      <TextBlock x:Name="ToastText" Foreground="#E8EFF4" FontSize="13" />
+      <TextBlock x:Name="ToastText" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="13" />
     </Border>
   </Panel>
 </Window>

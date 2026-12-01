@@ -16,6 +16,10 @@ public sealed class BoardDocument
     public double GridSize { get; set; } = 36;
     public uint Background { get; set; } = 0xFF0C1B24;
 
+    /// <summary>明暗背景：true=浅色，false=深色。</summary>
+    [JsonPropertyName("lightMode")]
+    public bool IsLightMode => (Background & 0xFFFFFF) == 0xFFFFFFFF;
+
     /// <summary>浅色背景（白色）。</summary>
     public static readonly uint BackgroundLight = 0xFFFFFFFF;
 

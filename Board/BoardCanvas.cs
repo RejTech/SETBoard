@@ -22,6 +22,12 @@ public enum BoardTool
     Fill,
 }
 
+public enum BackgroundMode
+{
+    Dark,
+    Light,
+}
+
 /// <summary>白板画布：无限画布、墨迹、图形、选择与缩放。</summary>
 public sealed partial class BoardCanvas : Control
 {
@@ -44,6 +50,11 @@ public sealed partial class BoardCanvas : Control
     private readonly SolidColorBrush _backgroundBrush = new(Colors.White);
     private IBrush? _dotBrush;
     private Color _dotColor;
+
+    // 选中时胶囊工具栏状态
+    private SolidItem? _toolbarTarget;
+    private Point? _toolbarHoverScreen;
+    private int _unfoldModePopupOpen; // >0 表示展开模式选择弹窗打开
 
     public BoardCanvas()
     {
@@ -104,6 +115,22 @@ public sealed partial class BoardCanvas : Control
         InkWidth = Math.Clamp(width, 1, 40);
     }
 
+    public BackgroundMode BackgroundModeEnum { get; private set; } = BackgroundMode.Dark;
+
+    public void ToggleBackground()
+    {
+        if (BackgroundModeEnum == BackgroundMode.Dark)
+        {
+            SetBackground(0xFFFFFFFF);
+            BackgroundModeEnum = BackgroundMode.Light;
+        }
+        else
+        {
+            SetBackground(0xFF0C1B24);
+            BackgroundModeEnum = BackgroundMode.Dark;
+        }
+    }
+
     public void SetShowGrid(bool show)
     {
         _document.ShowGrid = show;
@@ -114,6 +141,7 @@ public sealed partial class BoardCanvas : Control
     public void SetBackground(uint background)
     {
         _document.Background = background;
+        BackgroundModeEnum = (background & 0xFFFFFF) == 0xFFFFFFFF ? BackgroundMode.Light : BackgroundMode.Dark;
         InvalidateVisual();
         DocumentChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -228,6 +256,34 @@ public sealed partial class BoardCanvas : Control
         _selection.Clear();
         History.Push(new ChangeCommand(removed, Array.Empty<BoardItem>()));
         OnHistoryChanged();
+    }
+
+    /// <summary>克隆选中的立体图形（仅对单个 SolidItem 有效）。</summary>
+    public void CloneSelection()
+    {
+        if (_selection.Count != 1 || _selection.First() is not SolidItem solid) return;
+
+        var clone = new SolidItem
+        {
+            Kind = solid.Kind,
+            CenterX = solid.CenterX + 40,
+            CenterY = solid.CenterY + 40,
+            Size = solid.Size,
+            Height = solid.Height,
+            Yaw = solid.Yaw,
+            Pitch = solid.Pitch,
+            Color = solid.Color,
+            Width = solid.Width,
+            FaceColors = new Dictionary<int, uint>(solid.FaceColors),
+        };
+
+        _document.Items.Add(clone);
+        History.Push(new ChangeCommand(Array.Empty<BoardItem>(), new[] { clone }));
+        _selection.Clear();
+        _selection.Add(clone);
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        DocumentChanged?.Invoke(this, EventArgs.Empty);
+        InvalidateVisual();
     }
 
     public void ClearBoard()
@@ -471,6 +527,7 @@ public sealed partial class BoardCanvas : Control
             new DashStyle(new double[] { 4, 3 }, 0)).ToImmutable();
         var fill = new SolidColorBrush(Color.FromArgb(0x14, 0x7E, 0xC4, 0xE8)).ToImmutable();
 
+        _toolbarTarget = null;
         foreach (var item in _selection)
         {
             var b = item.Bounds;
@@ -478,6 +535,19 @@ public sealed partial class BoardCanvas : Control
             var p2 = ToScreen(new Point(b.Right, b.Bottom));
             var rect = new Rect(p1, p2).Inflate(4);
             context.DrawRectangle(fill, stroke, rect);
+
+            // 单个 SolidItem 选中时显示胶囊工具栏
+            if (_selection.Count == 1 && item is SolidItem solid)
+            {
+                solid.ShowToolbar = true;
+                _toolbarTarget = solid;
+                var bottomCenter = ToScreen(new Point(solid.CenterX, b.Bottom));
+                solid.DrawToolbar(context, bottomCenter);
+            }
+            else
+            {
+                if (item is SolidItem st) st.ShowToolbar = false;
+            }
         }
 
         if (_selection.Count == 1 && _selection.First() is { } selected
@@ -487,6 +557,103 @@ public sealed partial class BoardCanvas : Control
             context.DrawRectangle(background, new Pen(Brushes.White, 1.5),
                 new Rect(handle.X - 8, handle.Y - 8, 16, 16), 4, 4);
         }
+    }
+
+    /// <summary>判断鼠标悬停是否落在选中项的胶囊工具栏上。</summary>
+    private bool TryGetToolbarButton(Point screen, out SolidItem target, out ToolbarButton btn)
+    {
+        target = _toolbarTarget;
+        btn = ToolbarButton.None;
+        if (target is null) return false;
+
+        btn = target.HitTestToolbar(screen);
+        return btn != ToolbarButton.None;
+    }
+
+    /// <summary>更新工具栏悬停状态。</summary>
+    private void UpdateToolbarHover(Point screen)
+    {
+        if (_toolbarTarget is null) return;
+        _toolbarTarget.UpdateHover(screen);
+    }
+
+    /// <summary>处理胶囊工具栏按钮点击。</summary>
+    private void HandleToolbarClick(ToolbarButton btn, SolidItem solid)
+    {
+        switch (btn)
+        {
+            case ToolbarButton.Clone:
+                CloneSolid(solid);
+                break;
+            case ToolbarButton.Delete:
+                _selection.Clear();
+                _document.Items.Remove(solid);
+                History.Push(new ChangeCommand(new[] { solid }, Array.Empty<BoardItem>()));
+                OnHistoryChanged();
+                break;
+            case ToolbarButton.Unfold:
+                ToggleUnfoldMode(solid);
+                break;
+        }
+    }
+
+    /// <summary>克隆一个立体图形。</summary>
+    private void CloneSolid(SolidItem solid)
+    {
+        var clone = new SolidItem
+        {
+            Kind = solid.Kind,
+            CenterX = solid.CenterX + 40,
+            CenterY = solid.CenterY + 40,
+            Size = solid.Size,
+            Height = solid.Height,
+            Yaw = solid.Yaw,
+            Pitch = solid.Pitch,
+            Color = solid.Color,
+            Width = solid.Width,
+            FaceColors = new Dictionary<int, uint>(solid.FaceColors),
+        };
+
+        _document.Items.Add(clone);
+        History.Push(new ChangeCommand(Array.Empty<BoardItem>(), new[] { clone }));
+        _selection.Clear();
+        _selection.Add(clone);
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        DocumentChanged?.Invoke(this, EventArgs.Empty);
+        InvalidateVisual();
+    }
+
+    /// <summary>展开/切换展开图模式。</summary>
+    private void ToggleUnfoldMode(SolidItem solid)
+    {
+        if (_unfoldModePopupOpen > 0)
+        {
+            // 切换到下一种展开模式
+            var modes = new[] { NetMode.TShape, NetMode.LShape, NetMode.ZShape };
+            int currentIdx = Array.IndexOf(modes, solid.SelectedNetMode);
+            solid.SelectedNetMode = modes[(currentIdx + 1) % modes.Length];
+
+            // 生成展开图并添加到画布
+            var nets = solid.GenerateNet();
+            if (nets.Count > 0)
+            {
+                foreach (var net in nets)
+                {
+                    _document.Items.Add(net);
+                }
+                History.Push(new ChangeCommand(Array.Empty<BoardItem>(), nets.ToArray()));
+                DocumentChanged?.Invoke(this, EventArgs.Empty);
+            }
+
+            solid.ShowToolbar = true;
+            _unfoldModePopupOpen = 0;
+        }
+        else
+        {
+            _unfoldModePopupOpen++;
+        }
+
+        InvalidateVisual();
     }
 
     private Point? GetResizeHandle(BoardItem item)

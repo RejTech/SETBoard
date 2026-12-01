@@ -5,6 +5,92 @@
 
   <Application.Styles>
     <SimpleTheme />
+
+    <!-- 桌面浮窗 / 批注工具条：深色、浅色模式共用一套样式，换主题自动刷新 -->
+    <Style Selector="Button.inkchrome">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="17" />
+      <Setter Property="Foreground" Value="{DynamicResource IconStrokeBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.13" />
+          <BrushTransition Property="Foreground" Duration="0:0:0.13" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.inkchrome:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolHoverFgBrush}" />
+    </Style>
+    <Style Selector="Button.inkchrome.active">
+      <Setter Property="Background" Value="{DynamicResource ActiveBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolActiveFgBrush}" />
+    </Style>
+
+    <Style Selector="Path.inkshape">
+      <Setter Property="Stroke" Value="{DynamicResource IconStrokeBrush}" />
+    </Style>
+    <Style Selector="Button.inkchrome.active Path.inkshape">
+      <Setter Property="Stroke" Value="{DynamicResource IconActiveStrokeBrush}" />
+    </Style>
+
+    <Style Selector="Border.inkdivider">
+      <Setter Property="Width" Value="1" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Margin" Value="5,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource DividerBrush}" />
+    </Style>
+
+    <Style Selector="Button.inkswatch">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="17" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.13" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.inkswatch:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.inkswatch.active">
+      <Setter Property="Background" Value="{DynamicResource ActiveBrush}" />
+    </Style>
+    <Style Selector="Border.inkswatchdot">
+      <Setter Property="BorderBrush" Value="{DynamicResource SwatchDotBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style Selector="Button.inknav">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource NavBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource NavBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="22" />
+      <Setter Property="Foreground" Value="{DynamicResource NavFgBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <Style Selector="TextBlock.inktext">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
   </Application.Styles>
 
 </Application>

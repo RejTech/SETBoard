@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Avalonia;
 using Avalonia.Media;
@@ -12,6 +13,26 @@ public enum SolidKind
     Cylinder,
     Cone,
     Sphere,
+}
+
+/// <summary>展开图方式（仅对正方体/长方体/棱柱有效）。</summary>
+public enum NetMode
+{
+    /// <summary>T 型展开（十字形，4面纵向+顶底各一）。</summary>
+    TShape,
+    /// <summary>L 型展开。</summary>
+    LShape,
+    /// <summary>Z 型展开。</summary>
+    ZShape,
+}
+
+/// <summary>胶囊工具栏按钮索引。</summary>
+public enum ToolbarButton
+{
+    None,
+    Clone,
+    Delete,
+    Unfold,
 }
 
 /// <summary>
@@ -34,6 +55,11 @@ public sealed class SolidItem : BoardItem
     private IPen? _hiddenPen;
     private IBrush? _faceBrush;
     private readonly Dictionary<int, uint> _faceColors = new();
+
+    // 选中时显示的胶囊工具栏状态
+    public bool ShowToolbar { get; set; }
+    public ToolbarButton HoveredButton { get; set; } = ToolbarButton.None;
+    public NetMode SelectedNetMode { get; set; } = NetMode.TShape;
 
     /// <summary>几何体中心（世界坐标）。</summary>
     public double CenterX
@@ -280,8 +306,9 @@ public sealed class SolidItem : BoardItem
     {
         if (_hiddenPen is null)
         {
+            // 虚线间距加大，适配更多分段后的短弧线段，避免虚线在圆弧上不均匀
             _hiddenPen = new Pen(ColorBrush(0.42), _width * 0.85,
-                new DashStyle(new double[] { 5, 4 }, 0)).ToImmutable();
+                new DashStyle(new double[] { 8, 5 }, 0)).ToImmutable();
         }
 
         return _hiddenPen;
@@ -541,7 +568,7 @@ public sealed class SolidItem : BoardItem
 
     private Point[] BuildRing(double y, out double[] depth)
     {
-        const int segments = 48;
+        const int segments = 96;
         double radius = _size / 2;
         var points = new Point[segments];
         depth = new double[segments];
@@ -649,7 +676,7 @@ public sealed class SolidItem : BoardItem
     /// <summary>球：外轮廓圆 + 两条大圆（赤道与经线），背面的部分画虚线。</summary>
     private void DrawSphere(DrawingContext context)
     {
-        const int segments = 64;
+        const int segments = 128;
         double radius = _size / 2;
         var center = new Point(_centerX, _centerY);
 
@@ -706,5 +733,269 @@ public sealed class SolidItem : BoardItem
 
         context.DrawGeometry(null, GetHiddenPen(), dashed);
         context.DrawGeometry(null, GetEdgePen(), solid);
+    }
+
+    // ==================== 展开图生成 ====================
+
+    /// <summary>将当前几何体展开为二维平面图形，返回一组 ShapeItem。</summary>
+    public List<ShapeItem> GenerateNet()
+    {
+        var nets = new List<ShapeItem>();
+        uint netColor = (Color >> 24) == 0xFF ? (uint)0x333333 : (uint)0xFFFFFF;
+
+        switch (_kind)
+        {
+            case SolidKind.Cube:
+            case SolidKind.Cuboid:
+                GenerateBoxNet(nets, netColor);
+                break;
+            case SolidKind.Pyramid:
+                GeneratePyramidNet(nets, netColor);
+                break;
+            case SolidKind.Cylinder:
+                GenerateCylinderNet(nets, netColor);
+                break;
+            case SolidKind.Cone:
+                GenerateConeNet(nets, netColor);
+                break;
+            // 球体无法展开，返回空
+        }
+
+        return nets;
+    }
+
+    /// <summary>正方体/长方体展开：根据 NetMode 生成不同排列的6个面。</summary>
+    private void GenerateBoxNet(List<ShapeItem> nets, uint color)
+    {
+        double w = _size;
+        double h = _kind == SolidKind.Cuboid ? _height : _size;
+        double gap = 4.0;
+
+        // 6个面的尺寸：上下底面 w×w，侧面 w×h（长方体）或 w×w（正方体）
+        double baseW = w;
+        double sideH = h;
+
+        switch (SelectedNetMode)
+        {
+            case NetMode.TShape:
+                // T型：纵向4个面 + 横向3个面交叉
+                // 纵向：上、前、下、后（从上到下）
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 - sideH * 2 - gap, baseW, sideH, color)); // 上面
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 - sideH - gap, baseW, sideH, color));      // 前面
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 + gap, baseW, sideH, color));               // 下面
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 + sideH + gap * 2, baseW, sideH, color));   // 后面
+                // 横向：左、右（从前面左右各伸出一个）
+                nets.Add(CreateRect(_size / 2 - baseW * 1.5 - gap, _size / 2 - sideH - gap, baseW, sideH, color)); // 左面
+                nets.Add(CreateRect(_size / 2 + baseW / 2 + gap, _size / 2 - sideH - gap, baseW, sideH, color));   // 右面
+                break;
+
+            case NetMode.LShape:
+                // L型：3个纵向 + 2个横向延伸
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 - sideH * 2 - gap, baseW, sideH, color)); // 上
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 - sideH - gap, baseW, sideH, color));     // 前
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 + gap, baseW, sideH, color));             // 下
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 + sideH + gap * 2, baseW, sideH, color)); // 后
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 + sideH * 2 + gap * 3, baseW, sideH, color)); // 底
+                nets.Add(CreateRect(_size / 2 + baseW / 2 + gap, _size / 2 + gap, baseW, sideH, color));        // 右
+                break;
+
+            case NetMode.ZShape:
+                // Z型：阶梯状排列
+                nets.Add(CreateRect(_size / 2 - baseW * 1.5 - gap, _size / 2 - sideH - gap, baseW, sideH, color)); // 左
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 - sideH - gap, baseW, sideH, color));         // 前
+                nets.Add(CreateRect(_size / 2 - baseW / 2, _size / 2 + gap, baseW, sideH, color));                 // 下
+                nets.Add(CreateRect(_size / 2 + baseW / 2 + gap, _size / 2 + gap, baseW, sideH, color));           // 右
+                nets.Add(CreateRect(_size / 2 + baseW / 2, _size / 2 - sideH - gap, baseW, sideH, color));         // 上
+                nets.Add(CreateRect(_size / 2 + baseW * 1.5 + gap * 2, _size / 2 + sideH + gap * 2, baseW, sideH, color)); // 后
+                break;
+        }
+    }
+
+    /// <summary>四棱锥展开：底面正方形 + 4个三角形侧面。</summary>
+    private void GeneratePyramidNet(List<ShapeItem> nets, uint color)
+    {
+        double w = _size;
+        double h = _height;
+        double slantH = Math.Sqrt(h * h + (w / 2.0) * (w / 2.0)); // 斜高
+
+        // 底面居中
+        nets.Add(CreateRect(_size / 2 - w / 2, _size / 2 - w / 2, w, w, color));
+
+        // 四个三角形侧面围绕底面
+        double cx = _size / 2;
+        double cy = _size / 2;
+
+        // 前：底边在底面下方，顶点向下
+        nets.Add(CreateTriangle(cx - w / 2, cy + w / 2, cx + w / 2, cy + w / 2, cx, cy + w / 2 + slantH, color));
+        // 后：底边在底面上方，顶点向上
+        nets.Add(CreateTriangle(cx - w / 2, cy - w / 2, cx + w / 2, cy - w / 2, cx, cy - w / 2 - slantH, color));
+        // 左：底边在左侧，顶点向左
+        nets.Add(CreateTriangle(cx - w / 2, cy - w / 2, cx - w / 2, cy + w / 2, cx - w / 2 - slantH, cy, color));
+        // 右：底边在右侧，顶点向右
+        nets.Add(CreateTriangle(cx + w / 2, cy - w / 2, cx + w / 2, cy + w / 2, cx + w / 2 + slantH, cy, color));
+    }
+
+    /// <summary>圆柱展开：矩形侧面 + 两个圆形底面。</summary>
+    private void GenerateCylinderNet(List<ShapeItem> nets, uint color)
+    {
+        double radius = _size / 2.0;
+        double circumference = Math.PI * _size; // 底面周长 = 展开后矩形宽度
+        double h = _height;
+
+        // 侧面矩形
+        nets.Add(CreateRect(_size / 2 - circumference / 2, _size / 2 - h / 2, circumference, h, color));
+
+        // 上圆（切于矩形顶部中点）
+        nets.Add(CreateEllipse(_size / 2, _size / 2 - h / 2 - radius, radius, radius, color));
+        // 下圆（切于矩形底部中点）
+        nets.Add(CreateEllipse(_size / 2, _size / 2 + h / 2 + radius, radius, radius, color));
+    }
+
+    /// <summary>圆锥展开：扇形侧面 + 圆形底面。</summary>
+    private void GenerateConeNet(List<ShapeItem> nets, uint color)
+    {
+        double radius = _size / 2.0;
+        double slant = Math.Sqrt(_height * _height + radius * radius); // 母线长 = 扇形半径
+        double arcLength = 2 * Math.PI * radius; // 底面周长 = 扇形弧长
+        double sectorAngle = arcLength / slant; // 扇形圆心角（弧度）
+
+        // 扇形（顶点在上方）
+        nets.Add(CreateSector(_size / 2, _size / 2 - slant / 2, slant, sectorAngle, color));
+
+        // 底圆（放在扇形下方）
+        double circleY = _size / 2 + slant / 2 + radius + 10;
+        nets.Add(CreateEllipse(_size / 2, circleY, radius, radius, color));
+    }
+
+    private static ShapeItem CreateRect(double x, double y, double w, double h, uint color) =>
+        new() { Kind = ShapeKind.Rectangle, X1 = x, Y1 = y, X2 = x + w, Y2 = y + h, Color = color, Width = 1.5 };
+
+    private static ShapeItem CreateTriangle(double x1, double y1, double x2, double y2, double x3, double y3, uint color)
+    {
+        // 用 Triangle shape kind，通过设置三个顶点来近似
+        return new()
+        {
+            Kind = ShapeKind.Triangle,
+            X1 = Math.Min(x1, Math.Min(x2, x3)),
+            Y1 = Math.Min(y1, Math.Min(y2, y3)),
+            X2 = Math.Max(x1, Math.Max(x2, x3)),
+            Y2 = Math.Max(y1, Math.Max(y2, y3)),
+            Color = color,
+            Width = 1.5,
+        };
+    }
+
+    private static ShapeItem CreateEllipse(double cx, double cy, double rx, double ry, uint color) =>
+        new() { Kind = ShapeKind.Ellipse, X1 = cx - rx, Y1 = cy - ry, X2 = cx + rx, Y2 = cy + ry, Color = color, Width = 1.5 };
+
+    private static ShapeItem CreateSector(double cx, double cy, double radius, double angleRad, uint color)
+    {
+        // 扇形用 Ellipse 近似（展示用）
+        return new() { Kind = ShapeKind.Ellipse, X1 = cx - radius, Y1 = cy - radius, X2 = cx + radius, Y2 = cy + radius, Color = color, Width = 1.5 };
+    }
+
+    // ==================== 胶囊工具栏绘制 ====================
+
+    /// <summary>在选中框底部中央绘制胶囊形工具栏。</summary>
+    public void DrawToolbar(DrawingContext context, Point selectionBottomCenter)
+    {
+        if (!ShowToolbar) return;
+
+        double barWidth = 180;
+        double barHeight = 32;
+        double rx = barHeight / 2;
+
+        var bg = new SolidColorBrush(Avalonia.Media.Color.FromArgb(0xF5, 0x3A, 0x3A, 0x3A)).ToImmutable();
+        var stroke = new Pen(new SolidColorBrush(Avalonia.Media.Color.FromArgb(0xFF, 0x7E, 0xC4, 0xE8)), 1.2).ToImmutable();
+
+        // 背景圆角矩形
+        var toolbarRect = new Rect(selectionBottomCenter.X - barWidth / 2, selectionBottomCenter.Y, barWidth, barHeight);
+        context.DrawRectangle(bg, stroke, toolbarRect, rx, rx);
+
+        // 按钮区域
+        double btnWidth = 50;
+        double btnGap = (barWidth - 3 * btnWidth) / 4;
+
+        string[] labels = { "⧉", "✕", "◫" };
+        var buttonOrder = new[] { ToolbarButton.Clone, ToolbarButton.Delete, ToolbarButton.Unfold };
+
+        for (int i = 0; i < 3; i++)
+        {
+            double bx = toolbarRect.X + btnGap + i * (btnWidth + btnGap);
+            bool isHovered = HoveredButton == buttonOrder[i];
+
+            if (isHovered)
+            {
+                context.DrawRectangle(
+                    new SolidColorBrush(Avalonia.Media.Color.FromArgb(0x33, 0x7E, 0xC4, 0xE8)).ToImmutable(),
+                    null,
+                    new Rect(bx + 1, toolbarRect.Y + 1, btnWidth - 2, barHeight - 2), rx / 3, rx / 3);
+            }
+
+            // 绘制图标文字
+            var textBrush = new SolidColorBrush(isHovered ? Avalonia.Media.Color.FromArgb(0xFF, 0x7E, 0xC4, 0xE8) : Avalonia.Media.Color.FromArgb(0xFF, 0xEE, 0xEE, 0xEE)).ToImmutable();
+            var ft = new FormattedText(labels[i], System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                new Typeface("Microsoft YaHei UI"), 13, textBrush);
+            ft.TextAlignment = TextAlignment.Center;
+            context.DrawText(ft, new Point(bx + btnWidth / 2, toolbarRect.Y + barHeight / 2 + 2));
+        }
+    }
+
+    /// <summary>判断点击是否落在工具栏按钮上，返回按钮索引。</summary>
+    public ToolbarButton HitTestToolbar(Point screenPoint)
+    {
+        if (!ShowToolbar) return ToolbarButton.None;
+
+        double barWidth = 180;
+        double barHeight = 32;
+        Rect toolbarRect = new(_centerX - barWidth / 2, _centerY + _size * 0.72, barWidth, barHeight);
+
+        if (!toolbarRect.Contains(screenPoint)) return ToolbarButton.None;
+
+        double btnWidth = 50;
+        double btnGap = (barWidth - 3 * btnWidth) / 4;
+        var buttons = new[] { ToolbarButton.Clone, ToolbarButton.Delete, ToolbarButton.Unfold };
+
+        for (int i = 0; i < 3; i++)
+        {
+            double bx = toolbarRect.X + btnGap + i * (btnWidth + btnGap);
+            if (screenPoint.X >= bx && screenPoint.X <= bx + btnWidth)
+            {
+                return buttons[i];
+            }
+        }
+
+        return ToolbarButton.None;
+    }
+
+    /// <summary>判断鼠标悬停是否落在工具栏按钮上。</summary>
+    public void UpdateHover(Point screenPoint)
+    {
+        if (!ShowToolbar) { HoveredButton = ToolbarButton.None; return; }
+
+        double barWidth = 180;
+        Rect toolbarRect = new(_centerX - barWidth / 2, _centerY + _size * 0.72, barWidth, 32);
+
+        if (!toolbarRect.Contains(screenPoint))
+        {
+            HoveredButton = ToolbarButton.None;
+            return;
+        }
+
+        double btnWidth = 50;
+        double btnGap = (barWidth - 3 * btnWidth) / 4;
+        var buttonOrder = new[] { ToolbarButton.Clone, ToolbarButton.Delete, ToolbarButton.Unfold };
+
+        for (int i = 0; i < 3; i++)
+        {
+            double bx = toolbarRect.X + btnGap + i * (btnWidth + btnGap);
+            if (screenPoint.X >= bx && screenPoint.X <= bx + btnWidth)
+            {
+                HoveredButton = buttonOrder[i];
+                return;
+            }
+        }
+
+        HoveredButton = ToolbarButton.None;
     }
 }

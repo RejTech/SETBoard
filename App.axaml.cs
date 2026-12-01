@@ -10,6 +10,9 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // 先把主题资源写入应用字典，窗口与浮窗加载时即可直接取到颜色
+        AppTheme.Apply(this);
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // 快捷方式带 --float 启动时直接进入桌面浮窗，不显示主界面

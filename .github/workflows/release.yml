@@ -23,7 +23,7 @@ jobs:
 
       - name: 写入版本号
         run: |
-          $version = "1.0.${{ github.run_number }}"
+          $version = "${{ github.run_number }}.1"
           $json = @{ version = $version } | ConvertTo-Json
           [System.IO.File]::WriteAllText("$PWD/version.json", $json, (New-Object System.Text.UTF8Encoding($false)))
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8

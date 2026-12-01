@@ -19,6 +19,8 @@ internal sealed class DesktopInkBar : Window
     public event EventHandler? AnnotateRequested;
     public event EventHandler? RestoreRequested;
 
+    private readonly Border _shell;
+
     public DesktopInkBar()
     {
         Title = "SETBoard 浮窗";
@@ -30,24 +32,37 @@ internal sealed class DesktopInkBar : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         Background = Brushes.Transparent;
         TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+        RequestedThemeVariant = AppTheme.Variant;
 
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         panel.Children.Add(InkUi.CreateIconButton("\uE70F", "桌面批注", () => AnnotateRequested?.Invoke(this, EventArgs.Empty)));
         panel.Children.Add(InkUi.CreateIconButton("\uE7C3", "返回白板", () => RestoreRequested?.Invoke(this, EventArgs.Empty)));
 
-        Content = new Border
+        _shell = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#F21D2A34")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#2E3D48")),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(22),
             Padding = new Thickness(4),
             BoxShadow = BoxShadows.Parse("0 10 26 0 #66000000"),
             Child = panel,
         };
+        Content = _shell;
+        ApplyTheme();
+
+        AppTheme.Changed += OnThemeChanged;
+        Closed += (_, _) => AppTheme.Changed -= OnThemeChanged;
 
         UiaTopmost.MakeTopmost(this);
         WindowFx.FadeIn(this);
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => ApplyTheme();
+
+    private void ApplyTheme()
+    {
+        RequestedThemeVariant = AppTheme.Variant;
+        _shell.Background = AppTheme.GetBrush("BarBgBrush");
+        _shell.BorderBrush = AppTheme.GetBrush("BarBorderBrush");
     }
 
     /// <summary>显示在主屏右下角（避开任务栏）。</summary>
@@ -86,6 +101,7 @@ internal sealed class DesktopAnnotationWindow : Window
     private readonly Border _hint;
     private readonly Border _shapePanel;
     private readonly Border _inkPanel;
+    private readonly Border _barShell;
     private readonly StackPanel _inkRow;
     private readonly StackPanel _eraserRow;
     private readonly Button _shapeToggle;
@@ -98,6 +114,17 @@ internal sealed class DesktopAnnotationWindow : Window
     private int _slidePage = 1; // 当前幻灯片页码，翻页按钮先按它推算目标页
     private readonly Window _prevNavWindow;
     private readonly Window _nextNavWindow;
+
+    /// <summary>点击「班级联动」：由主窗口弹出连接二维码。</summary>
+    public event EventHandler? LinkRequested;
+
+    public bool IsPptModeActive => _pptMode;
+
+    /// <summary>当前批注页 / 总页数（PPT 模式下即幻灯片页码）。</summary>
+    public (int Page, int Pages) PageState => (_board.PageNumber, _board.PageCount);
+
+    /// <summary>手机端远程翻页（PPT 放映时同步批注页）。</summary>
+    public void RemoteNavigate(int delta) => NavigateSlide(delta);
 
     private static readonly (BoardTool Tool, string Tip, string Data)[] ShapeItems =
     {
@@ -118,6 +145,7 @@ internal sealed class DesktopAnnotationWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         Background = Brushes.Transparent;
         TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+        RequestedThemeVariant = AppTheme.Variant;
 
         _board = new BoardCanvas();
         _board.SetDocument(new BoardDocument { Background = 0x01000000, ShowGrid = false });
@@ -133,8 +161,6 @@ internal sealed class DesktopAnnotationWindow : Window
 
         _shapePanel = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#F21D2A34")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#2E3D48")),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(18),
             Padding = new Thickness(5),
@@ -163,6 +189,10 @@ internal sealed class DesktopAnnotationWindow : Window
             "M4.5 6.5h9v9h-9z M15 9.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9",
             "图形", ToggleShapePanel);
         tools.Children.Add(_shapeToggle);
+
+        // 班级联动：手机扫码翻页 / 上传照片
+        tools.Children.Add(InkUi.CreateIconButton(
+            "\uE8EA", "班级联动", () => LinkRequested?.Invoke(this, EventArgs.Empty)));
 
         tools.Children.Add(InkUi.CreateDivider());
 
@@ -218,13 +248,14 @@ internal sealed class DesktopAnnotationWindow : Window
 
         // 橡皮大小：选中橡皮时替换颜色/粗细行
         _eraserRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, IsVisible = false };
-        _eraserRow.Children.Add(new TextBlock
+        var eraserLabel = new TextBlock
         {
             Text = "橡皮大小",
-            Foreground = new SolidColorBrush(Color.Parse("#E8EFF4")),
             VerticalAlignment = VerticalAlignment.Center,
             FontSize = 13,
-        });
+        };
+        eraserLabel.Classes.Add("inktext");
+        _eraserRow.Children.Add(eraserLabel);
         var eraserSlider = new Slider
         {
             Minimum = 6,
@@ -238,8 +269,6 @@ internal sealed class DesktopAnnotationWindow : Window
 
         _inkPanel = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#F21D2A34")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#2E3D48")),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(18),
             Padding = new Thickness(5),
@@ -250,10 +279,8 @@ internal sealed class DesktopAnnotationWindow : Window
             Child = new StackPanel { Children = { _inkRow, _eraserRow } },
         };
 
-        var barBorder = new Border
+        _barShell = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#F21D2A34")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#2E3D48")),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(22),
             Padding = new Thickness(5),
@@ -277,7 +304,7 @@ internal sealed class DesktopAnnotationWindow : Window
             Child = new StackPanel
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Children = { _shapePanel, _inkPanel, barBorder },
+                Children = { _shapePanel, _inkPanel, _barShell },
             },
         };
 
@@ -362,8 +389,28 @@ internal sealed class DesktopAnnotationWindow : Window
         UpdateWidthPreview();
         UpdateHistoryButtons();
 
+        ApplyTheme();
+        AppTheme.Changed += OnThemeChanged;
+
         UiaTopmost.MakeTopmost(this);
         WindowFx.FadeIn(this);
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => ApplyTheme();
+
+    /// <summary>批注工具条的深/浅色外观；按钮与分隔线由 App.axaml 样式自动跟随。</summary>
+    private void ApplyTheme()
+    {
+        RequestedThemeVariant = AppTheme.Variant;
+        if (_barWindow is not null) _barWindow.RequestedThemeVariant = AppTheme.Variant;
+        _prevNavWindow.RequestedThemeVariant = AppTheme.Variant;
+        _nextNavWindow.RequestedThemeVariant = AppTheme.Variant;
+
+        foreach (var panel in new[] { _shapePanel, _inkPanel, _barShell })
+        {
+            panel.Background = AppTheme.GetBrush("BarBgBrush");
+            panel.BorderBrush = AppTheme.GetBrush("BarBorderBrush");
+        }
     }
 
     private void AddTool(Panel panel, string glyph, string tip, BoardTool tool)
@@ -508,17 +555,6 @@ internal sealed class DesktopAnnotationWindow : Window
     {
         var button = new Button
         {
-            Width = 44,
-            Height = 44,
-            Padding = new Thickness(0),
-            Background = new SolidColorBrush(Color.Parse("#991D2A34")), // 半透明圆形
-            BorderBrush = new SolidColorBrush(Color.Parse("#2E3D48")),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(22),
-            Foreground = new SolidColorBrush(Color.Parse("#EAF3FA")),
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Cursor = new Cursor(StandardCursorType.Hand),
             Content = new TextBlock
             {
                 Text = glyph,
@@ -529,6 +565,7 @@ internal sealed class DesktopAnnotationWindow : Window
             },
             // 显隐由所在浮钮窗口控制，按钮自身始终可见
         };
+        button.Classes.Add("inknav");
         button.Click += (_, _) => action();
         return button;
     }
@@ -729,6 +766,7 @@ internal sealed class DesktopAnnotationWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        AppTheme.Changed -= OnThemeChanged;
         _barWindow?.Close();
         _barWindow = null;
         _prevNavWindow.Close();
@@ -828,43 +866,20 @@ internal static class WindowFx
 
 internal static class InkUi
 {
-    private static readonly IBrush ActiveBrush = new SolidColorBrush(Color.Parse("#425462"));
-    private static readonly IBrush IconIdleBrush = new SolidColorBrush(Color.Parse("#D5DFE6"));
-
-    /// <summary>统一外观的图标按钮：固定尺寸 + 悬停/激活反馈 + 提示。</summary>
+    /// <summary>
+    /// 统一外观的图标按钮。颜色 / 悬停 / 选中态全部交给 App.axaml 的 .inkchrome 样式，
+    /// 切换深浅色主题时无需重建控件即可自动刷新。
+    /// </summary>
     private static Button CreateChrome(string tip)
     {
-        var button = new Button
-        {
-            Width = 38,
-            Height = 34,
-            Padding = new Thickness(0),
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(17),
-            Foreground = IconIdleBrush,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Transitions = new Transitions
-            {
-                new BrushTransition { Property = Button.BackgroundProperty, Duration = TimeSpan.FromMilliseconds(130) },
-                new BrushTransition { Property = Button.ForegroundProperty, Duration = TimeSpan.FromMilliseconds(130) },
-                new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(110), Easing = new CubicEaseOut() },
-            },
-            RenderTransformOrigin = RelativePoint.Center,
-        };
+        var button = new Button { RenderTransformOrigin = RelativePoint.Center };
+        button.Classes.Add("inkchrome");
+
         // 不设置 ToolTip：悬停提示会干扰触屏书写
-        button.PointerEntered += (_, _) =>
-            button.Background = new SolidColorBrush(Color.Parse("#33424E"));
-        button.PointerExited += (_, _) =>
-        {
-            button.Background = button.Classes.Contains("active") ? ActiveBrush : Brushes.Transparent;
-            button.RenderTransform = TransformOperations.Parse("scale(1)");
-        };
         // 按压回弹：与白板按钮一致的触控反馈
         button.PointerPressed += (_, _) => button.RenderTransform = TransformOperations.Parse("scale(0.92)");
         button.PointerReleased += (_, _) => button.RenderTransform = TransformOperations.Parse("scale(1)");
+        button.PointerExited += (_, _) => button.RenderTransform = TransformOperations.Parse("scale(1)");
         return button;
     }
 
@@ -888,75 +903,49 @@ internal static class InkUi
     public static Button CreateShapeButton(string data, string tip, Action action)
     {
         var button = CreateChrome(tip);
-        button.Content = new Avalonia.Controls.Shapes.Path
+        var path = new Avalonia.Controls.Shapes.Path
         {
             Data = Geometry.Parse(data),
             Width = 18,
             Height = 18,
             Stretch = Stretch.Uniform,
-            Stroke = new SolidColorBrush(Color.Parse("#C3D1DB")),
             StrokeThickness = 1.7,
             StrokeLineCap = PenLineCap.Round,
             StrokeJoin = PenLineJoin.Round,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        path.Classes.Add("inkshape");
+        button.Content = path;
         button.Click += (_, _) => action();
         return button;
     }
 
     public static Button CreateColorButton(string name, uint color, Action action)
     {
-        var button = new Button
+        var dot = new Border
         {
-            Tag = color,
-            Width = 34,
-            Height = 34,
-            Padding = new Thickness(6),
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(17),
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Transitions = new Transitions
-            {
-                new BrushTransition { Property = Button.BackgroundProperty, Duration = TimeSpan.FromMilliseconds(130) },
-            },
-            Content = new Border
-            {
-                Width = 18,
-                Height = 18,
-                CornerRadius = new CornerRadius(9),
-                Background = new SolidColorBrush(Color.FromUInt32(color)),
-                BorderBrush = new SolidColorBrush(Color.Parse("#55FFFFFF")),
-                BorderThickness = new Thickness(1),
-            },
+            Width = 18,
+            Height = 18,
+            CornerRadius = new CornerRadius(9),
+            Background = new SolidColorBrush(Color.FromUInt32(color)),
         };
+        dot.Classes.Add("inkswatchdot");
+
+        var button = new Button { Tag = color, Content = dot };
+        button.Classes.Add("inkswatch");
         button.Click += (_, _) => action();
-        button.PointerEntered += (_, _) =>
-            button.Background = new SolidColorBrush(Color.Parse("#33424E"));
-        button.PointerExited += (_, _) =>
-            button.Background = button.Classes.Contains("active") ? ActiveBrush : Brushes.Transparent;
         return button;
     }
 
-    public static Border CreateDivider() => new()
+    public static Border CreateDivider()
     {
-        Width = 1,
-        Height = 24,
-        Margin = new Thickness(5, 0),
-        VerticalAlignment = VerticalAlignment.Center,
-        Background = new SolidColorBrush(Color.Parse("#40505C")),
-    };
-
-    public static void SetActive(Button button, bool active)
-    {
-        button.Classes.Set("active", active);
-        button.Background = active ? ActiveBrush : Brushes.Transparent;
-        var foreground = active ? Brushes.White : IconIdleBrush;
-        button.Foreground = foreground;
-        if (button.Content is Avalonia.Controls.Shapes.Path path)
-        {
-            path.Stroke = foreground;
-        }
+        var divider = new Border();
+        divider.Classes.Add("inkdivider");
+        return divider;
     }
+
+    /// <summary>选中态只切换 class，具体配色由主题样式决定。</summary>
+    public static void SetActive(Button button, bool active) => button.Classes.Set("active", active);
 }
+

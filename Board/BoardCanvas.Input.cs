@@ -135,6 +135,17 @@ public sealed partial class BoardCanvas
         // 悬浮工具栏区域不接收落笔，避免笔迹从半透明面板下透出
         if (IsInkExcluded(screen)) return;
 
+        // 优先处理胶囊工具栏按钮点击
+        if (Tool == BoardTool.Select && TryGetToolbarButton(screen, out var tbTarget, out var tbBtn))
+        {
+            HandleToolbarClick(tbBtn, tbTarget);
+            _activePointerId = e.Pointer.Id;
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            InvalidateVisual();
+            return;
+        }
+
         bool forceErase = current.Properties.IsRightButtonPressed;
         if (current.Properties.IsMiddleButtonPressed || Tool == BoardTool.Pan && !forceErase)
         {
@@ -190,6 +201,20 @@ public sealed partial class BoardCanvas
         if (Tool == BoardTool.Eraser || _interaction == Interaction.Erasing)
         {
             _eraserScreen = screen;
+            InvalidateVisual();
+        }
+
+        // 更新工具栏悬停状态（仅在空闲状态下）
+        if (_interaction == Interaction.None && TryGetToolbarButton(screen, out _, out _))
+        {
+            UpdateToolbarHover(screen);
+            Cursor = HandCursor;
+            InvalidateVisual();
+        }
+        else if (_interaction == Interaction.None && _toolbarTarget is not null)
+        {
+            _toolbarTarget.HoveredButton = ToolbarButton.None;
+            Cursor = ArrowCursor;
             InvalidateVisual();
         }
 

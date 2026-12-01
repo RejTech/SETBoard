@@ -13,6 +13,7 @@ using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MessagePack;
 using SETBoard.Board;
 
 namespace SETBoard;
@@ -39,9 +40,9 @@ public partial class MainWindow : Window
         dialog.CanResize = false;
         dialog.ShowInTaskbar = false;
         dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        dialog.Background = new SolidColorBrush(Color.Parse("#0C1B24"));
+        dialog.Background = new SolidColorBrush(AppTheme.WindowBg);
         dialog.FontFamily = new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
-        dialog.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+        dialog.RequestedThemeVariant = AppTheme.Variant;
 
         // 窗口左上角图标（通过 Tag 暂存）
         dialog.Tag = title;
@@ -78,6 +79,8 @@ public partial class MainWindow : Window
     private bool _inkOptionsOpen;
     private int _inkOptionsToken;
     private bool _pageAnimating;
+    private MobileBridge? _mobile;
+    private MobileLinkWindow? _mobileDialog;
 
     public MainWindow()
     {
@@ -103,6 +106,7 @@ public partial class MainWindow : Window
         UpdateHistoryButtons();
         UpdatePageLabel();
         UpdateGridMenu();
+        UpdateBackgroundButton();
         SetTool(BoardTool.Pen);
         Toast.IsVisible = false;
         ClearPageSlider.AddHandler(PointerPressedEvent, OnClearSlidePressed, RoutingStrategies.Tunnel, true);
@@ -110,6 +114,7 @@ public partial class MainWindow : Window
         EraserSizeSlider.ValueChanged += (_, e) => Board.SetEraserSize(e.NewValue);
 
         EnsurePptWatcher(); // PPT 模式：轮询 PowerPoint / WPS 放映状态
+        EnsureMobileStarted(); // 班级联动：后台静默启动手机服务，不阻塞启动
 
         // 点击工具条以外的地方（画布、其他按钮、菜单等）收起二级选项菜单
         AddHandler(PointerPressedEvent, OnWindowPointerPressed, RoutingStrategies.Tunnel, true);
@@ -122,6 +127,14 @@ public partial class MainWindow : Window
                 if (e.Property == Visual.BoundsProperty) UpdateInkExclusions();
             };
         }
+
+        // 二级面板独立浮在主工具栏上方：主工具栏尺寸变化时重新对齐，避免工具栏跳动
+        ToolBarPanel.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Visual.BoundsProperty) UpdateToolPopupAnchor();
+        };
+        UpdateToolPopupAnchor();
+
         SizeChanged += (_, _) => UpdateInkExclusions();
 
         // 触屏/触控笔直读：落笔与轨迹不再等 Avalonia 的指针事件排队
@@ -150,6 +163,9 @@ public partial class MainWindow : Window
         {
             _rawInput?.Dispose();
             _rawInput = null;
+            _mobile?.Dispose();
+            _mobile = null;
+            _mobileDialog?.Close();
         };
     }
 
@@ -255,6 +271,7 @@ public partial class MainWindow : Window
     private void OnDocumentChanged()
     {
         MarkDirty();
+        UpdateBackgroundButton();
     }
 
     private void MarkDirty()
@@ -291,6 +308,28 @@ public partial class MainWindow : Window
     private void UpdateGridMenu()
     {
         GridMenuItem.IsChecked = Board.Document.ShowGrid;
+    }
+
+    private void UpdateBackgroundButton()
+    {
+        bool isLight = AppTheme.IsLight;
+        if (BackgroundModeMenuItem != null)
+        {
+            BackgroundModeMenuItem.IsChecked = isLight;
+        }
+    }
+
+    /// <summary>把墨水上浮面板锚定在主工具栏顶端之上，面板显隐不影响主工具栏位置。</summary>
+    private void UpdateToolPopupAnchor()
+    {
+        if (ToolBarPanel is null || ToolPopupLayer is null) return;
+
+        double height = ToolBarPanel.Bounds.Height > 1
+            ? ToolBarPanel.Bounds.Height
+            : ToolBarPanel.DesiredSize.Height;
+        if (height < 1) return;
+
+        ToolPopupLayer.Margin = new Thickness(0, 0, 0, height + 8);
     }
 
     private void OnPageChanged()
@@ -771,6 +810,17 @@ public partial class MainWindow : Window
         UpdateGridMenu();
     }
 
+    private void OnBackgroundModeClick(object? sender, RoutedEventArgs e)
+    {
+        // 浅色模式：工具栏、浮窗、批注工具条与白板背景一起切换
+        bool light = !AppTheme.IsLight;
+        AppTheme.SetLight(light);
+        RequestedThemeVariant = AppTheme.Variant;
+        Board.SetBackground(light ? 0xFFFFFFFF : 0xFF0C1B24);
+        UpdateBackgroundButton();
+        ShowToast(light ? "已切换到浅色模式" : "已切换到深色模式");
+    }
+
     private async void OnFeedbackClick(object? sender, RoutedEventArgs e)
     {
         var dialog = new FeedbackWindow();
@@ -783,6 +833,118 @@ public partial class MainWindow : Window
         if (sender is MenuItem item) item.IsChecked = _pptModeEnabled;
         if (!_pptModeEnabled) _annotation?.SetPassThrough(false);
         ShowToast(_pptModeEnabled ? "PPT 模式已开启：放映时自动进入批注" : "PPT 模式已关闭");
+    }
+
+    // ── 班级联动：手机扫码翻页 / 上传照片 ─────────────
+
+    private void EnsureMobileStarted()
+    {
+        if (_mobile is not null) return;
+        _mobile = new MobileBridge
+        {
+            StateProvider = GetMobileState,
+            Navigate = NavigateFromPhone,
+            PhotoReceived = InsertPhotoFromPhone,
+        };
+        _mobile.StartInBackground();
+    }
+
+    private MobileState GetMobileState()
+    {
+        if (_annotation?.IsPptModeActive == true)
+        {
+            var (page, pages) = _annotation.PageState;
+
+            // 优先实时读取放映状态：翻页后立即返回真实页码，同时拿到幻灯片总页数
+            if (PptInterop.TryGetSlideShow(out int slide, out int slideCount))
+            {
+                page = slide;
+                if (slideCount > 0) pages = slideCount;
+            }
+            else if (_pptWatcher is { CurrentSlide: > 0 } watcher)
+            {
+                page = watcher.CurrentSlide;
+                if (watcher.SlideCount > 0) pages = watcher.SlideCount;
+            }
+
+            return new MobileState("ppt", page, pages);
+        }
+
+        return new MobileState("board", Board.PageNumber, Board.PageCount);
+    }
+
+    private void NavigateFromPhone(int delta)
+    {
+        if (_annotation?.IsPptModeActive == true)
+        {
+            _annotation.RemoteNavigate(delta);
+            return;
+        }
+
+        if (delta > 0) Board.NextPage();
+        else Board.PreviousPage();
+    }
+
+    private void InsertPhotoFromPhone(byte[] data)
+    {
+        var size = Measure(data);
+        if (size is null)
+        {
+            ShowToast("手机上传的图片无法识别");
+            return;
+        }
+
+        var view = Board.VisibleWorldBounds;
+        double maxWidth = view.Width * 0.7;
+        double maxHeight = view.Height * 0.7;
+        if (maxWidth <= 1 || maxHeight <= 1) return;
+
+        double scale = Math.Min(1, Math.Min(maxWidth / size.Value.Width, maxHeight / size.Value.Height));
+        double width = size.Value.Width * scale;
+        double height = size.Value.Height * scale;
+
+        Board.AddItem(new ImageItem
+        {
+            Data = data,
+            X = view.Center.X - width / 2,
+            Y = view.Center.Y - height / 2,
+            Width = width,
+            Height = height,
+        }, select: true);
+
+        SetTool(BoardTool.Select);
+        _dirty = true;
+        UpdateTitle();
+        ShowToast("已插入手机上传的照片");
+    }
+
+    private async void OnMobileLinkClick(object? sender, RoutedEventArgs e)
+    {
+        EnsureMobileStarted();
+        var bridge = _mobile;
+        if (bridge is null) return;
+
+        // 服务在后台线程启动，稍等片刻再取地址；启动极快，正常情况下一两轮即可就绪
+        for (int i = 0; i < 20 && !bridge.IsRunning; i++)
+        {
+            await Task.Delay(100);
+        }
+
+        if (!bridge.IsRunning)
+        {
+            ShowToast("手机服务未能启动，请检查网络后重试");
+            return;
+        }
+
+        if (_mobileDialog is { IsVisible: true })
+        {
+            _mobileDialog.Activate();
+            return;
+        }
+
+        _mobileDialog = new MobileLinkWindow(bridge.Url);
+        _mobileDialog.Closed += (_, _) => _mobileDialog = null;
+        _mobileDialog.Show();
     }
 
     private void OnUndoClick(object? sender, RoutedEventArgs e) => Board.Undo();
@@ -949,6 +1111,7 @@ public partial class MainWindow : Window
         _annotation?.Close();
         _annotation = new DesktopAnnotationWindow();
         _annotation.SetDesktopAnnotationMode(true); // 桌面批注模式：禁用缩放和平移
+        _annotation.LinkRequested += (_, _) => OnMobileLinkClick(null, new RoutedEventArgs());
         _annotation.Closed += (_, _) =>
         {
             _annotation = null;
@@ -1159,6 +1322,12 @@ public partial class MainWindow : Window
         Patterns = new[] { "*.png" },
     };
 
+    private static FilePickerFileType UinkFileType => new("UInk 墨迹文件")
+    {
+        Patterns = new[] { "*.uink", "*.txt" },
+        MimeTypes = new[] { "application/octet-stream" },
+    };
+
     private async void OnSaveClick(object? sender, RoutedEventArgs e)
     {
         try
@@ -1235,6 +1404,334 @@ public partial class MainWindow : Window
         {
             ShowToast($"导出失败：{ex.Message}");
         }
+    }
+
+    private async void OnUinkSaveClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "保存为 UInk",
+                SuggestedFileName = "白板",
+                DefaultExtension = "uink",
+                FileTypeChoices = new[] { UinkFileType },
+            });
+            if (file is null) return;
+
+            await using var stream = await file.OpenWriteAsync();
+            stream.SetLength(0);
+            var bytes = UinkSerializer.Save(Board.Document);
+            await stream.WriteAsync(bytes, 0, bytes.Length);
+            _dirty = false;
+            UpdateTitle();
+            ShowToast("已保存为 UInk");
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"保存失败：{ex.Message}");
+        }
+    }
+
+    private async void OnUinkOpenClick(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_dirty && !await ConfirmAsync("打开 UInk 文件？", "当前未保存的内容将会被替换。", "继续打开")) return;
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "打开 UInk 文件",
+                AllowMultiple = false,
+                FileTypeFilter = new[] { UinkFileType },
+            });
+            if (files.Count == 0) return;
+
+            await using var stream = await files[0].OpenReadAsync();
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+            var document = UinkLoad(bytes);
+            Board.SetDocument(document);
+            Board.ResetView();
+            _dirty = false;
+            UpdateTitle();
+            UpdatePageLabel();
+            ShowToast("已打开 UInk");
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"打开失败：{ex.Message}");
+        }
+    }
+
+    /// <summary>将 UInk 字节数组解码为 BoardDocument。</summary>
+    private static BoardDocument UinkLoad(byte[] bytes)
+    {
+        var objects = new List<object>();
+
+        // MessagePack-CSharp v3：用 MessagePackSerializer.Deserialize 逐个解析
+        try
+        {
+            var reader = new MessagePack.MessagePackReader(bytes);
+            while (true)
+            {
+                try
+                {
+                    var obj = MessagePackSerializer.Deserialize<object>(ref reader);
+                    objects.Add(obj);
+                }
+                catch (MessagePackSerializationException)
+                {
+                    break; // 最后一个对象不完整，退出
+                }
+            }
+        }
+        catch
+        {
+            throw new Exception("文件损坏或格式不正确");
+        }
+
+        if (objects.Count == 0) throw new Exception("空文件");
+
+        // 解析 Header（array: [type, version, guid, deviceNum, workspaceNum, pageNum, time]）
+        var header = objects[0];
+        if (header is not object[] hdrArr || hdrArr.Length < 2)
+            throw new Exception("不是有效的 UInk 文件");
+
+        if (!(hdrArr[0] is int ht && ht == 0))
+            throw new Exception("不是有效的 UInk 文件");
+
+        int version = Convert.ToInt32(hdrArr[1]);
+        if (version < 10 || version > 19)
+            throw new Exception($"不支持的 UInk 版本 {version}");
+
+        // 解析 Header Extension（可选，type=1 dict）
+        int i = 1;
+        if (i < objects.Count && objects[i] is Dictionary<string, object> ext &&
+            ext.TryGetValue("type", out var extType) && extType is int et && et == 1)
+        {
+            i++;
+        }
+
+        // 按 Canvas 分页，收集 Ink/Shape/Media
+        var pages = new List<BoardPage>();
+        BoardPage? currentPage = null;
+
+        for (; i < objects.Count; i++)
+        {
+            if (objects[i] is not Dictionary<string, object> obj) continue;
+
+            if (!obj.TryGetValue("type", out var typeVal) || typeVal is not int t) continue;
+
+            if (t == 2) // Canvas
+            {
+                currentPage = new BoardPage();
+                pages.Add(currentPage);
+                continue;
+            }
+
+            if (currentPage is null) continue;
+
+            if (t == 3) // Ink
+            {
+                var ink = DecodeInk(obj);
+                if (ink is not null) currentPage.Items.Add(ink);
+            }
+            else if (t == 5) // Shape
+            {
+                var shape = DecodeShape(obj);
+                if (shape is not null) currentPage.Items.Add(shape);
+            }
+            else if (t == 4) // Media
+            {
+                var image = DecodeMedia(obj);
+                if (image is not null) currentPage.Items.Add(image);
+            }
+        }
+
+        if (pages.Count == 0) pages.Add(new BoardPage());
+
+        return new BoardDocument
+        {
+            Pages = pages,
+            Background = 0xFF0C1B24,
+        };
+    }
+
+    private static InkStroke? DecodeInk(Dictionary<string, object> obj)
+    {
+        if (!obj.TryGetValue("points", out var pointsObj) || pointsObj is not object[] ptsArr) return null;
+        if (ptsArr.Length == 0) return null;
+
+        var points = new List<InkPoint>();
+        double cx = 0, cy = 0;
+        double width = 4;
+
+        for (int k = 0; k < ptsArr.Length; k++)
+        {
+            if (ptsArr[k] is not Dictionary<string, object> pt) continue;
+
+            double px = k == 0 ? cx : cx + Convert.ToDouble(pt["x"]);
+            double py = k == 0 ? cy : cy + Convert.ToDouble(pt["y"]);
+            cx = px;
+            cy = py;
+
+            if (pt.TryGetValue("width", out var w)) width = Math.Max(0.5, Convert.ToDouble(w));
+
+            points.Add(new InkPoint(px, py, 0.5));
+        }
+
+        uint color = 0xFF1A1A1A;
+        if (obj.TryGetValue("color", out var colorObj) && colorObj is Dictionary<string, object> co &&
+            co.TryGetValue("fallback", out var fb))
+        {
+            uint rgb = Convert.ToUInt32(fb);
+            byte r = (byte)((rgb >> 16) & 0xFF);
+            byte g = (byte)((rgb >> 8) & 0xFF);
+            byte b = (byte)(rgb & 0xFF);
+            color = 0xFF000000 | ((uint)r << 16) | ((uint)g << 8) | b;
+        }
+
+        bool highlighter = obj.TryGetValue("inkType", out var inkType) && inkType is int it && it == 1;
+        float opacity = 1.0f;
+        if (obj.TryGetValue("opacity", out var op)) opacity = Convert.ToSingle(op);
+
+        var stroke = new InkStroke
+        {
+            Points = points,
+            Color = color,
+            Width = width,
+            Highlighter = highlighter,
+        };
+        // 应用透明度
+        if (highlighter)
+        {
+            // 荧光笔默认低透明度，已在 InkOptions 中处理，这里不强制覆盖
+        }
+
+        return stroke;
+    }
+
+    private static ShapeItem? DecodeShape(Dictionary<string, object> obj)
+    {
+        if (obj.TryGetValue("geometry", out var geoObj) && geoObj is Dictionary<string, object> geo)
+        {
+            if (!geo.TryGetValue("centerX", out var cx) || !geo.TryGetValue("centerY", out var cy) ||
+                !geo.TryGetValue("width", out var w) || !geo.TryGetValue("height", out var h)) return null;
+
+            double centerX = Convert.ToDouble(cx);
+            double centerY = Convert.ToDouble(cy);
+            double width = Convert.ToDouble(w);
+            double height = Convert.ToDouble(h);
+
+            int shapeType = obj.TryGetValue("shapeType", out var st) ? Convert.ToInt32(st) : 2;
+            float strokeW = 4f;
+            if (obj.TryGetValue("stroke", out var strokeObj) && strokeObj is Dictionary<string, object> so &&
+                so.TryGetValue("width", out var sw)) strokeW = Convert.ToSingle(sw);
+
+            uint color = 0xFF1A1A1A;
+            if (obj.TryGetValue("stroke", out var so2) && so2 is Dictionary<string, object> s2 &&
+                s2.TryGetValue("color", out var sc) && sc is Dictionary<string, object> c2 &&
+                c2.TryGetValue("fallback", out var fb))
+            {
+                uint rgb = Convert.ToUInt32(fb);
+                byte r = (byte)((rgb >> 16) & 0xFF);
+                byte g = (byte)((rgb >> 8) & 0xFF);
+                byte b = (byte)(rgb & 0xFF);
+                color = 0xFF000000 | ((uint)r << 16) | ((uint)g << 8) | b;
+            }
+
+            var shape = new ShapeItem
+            {
+                Color = color,
+                Width = strokeW,
+            };
+
+            switch (shapeType)
+            {
+                case 0: // Line
+                    shape.Kind = ShapeKind.Line;
+                    break;
+                case 1: // Arrow
+                    shape.Kind = ShapeKind.Arrow;
+                    break;
+                case 2: // Rectangle
+                    shape.Kind = ShapeKind.Rectangle;
+                    break;
+                case 4: // Ellipse
+                    shape.Kind = ShapeKind.Ellipse;
+                    break;
+                case 6: // Polygon (triangle)
+                    shape.Kind = ShapeKind.Triangle;
+                    break;
+            }
+
+            // Line/Arrow 用 X1/Y1/X2/Y2，其他用 Rect
+            if (shapeType == 0 || shapeType == 1)
+            {
+                double x1, y1, x2, y2;
+                if (geo.TryGetValue("points", out var pts) && pts is object[] pArr && pArr.Length >= 2)
+                {
+                    if (pArr[0] is Dictionary<string, object> p0 && pArr[1] is Dictionary<string, object> p1)
+                    {
+                        x1 = Convert.ToDouble(p0["x"]);
+                        y1 = Convert.ToDouble(p0["y"]);
+                        x2 = Convert.ToDouble(p1["x"]);
+                        y2 = Convert.ToDouble(p1["y"]);
+                    }
+                    else { return null; }
+                }
+                else
+                {
+                    x1 = centerX - width / 2;
+                    y1 = centerY - height / 2;
+                    x2 = centerX + width / 2;
+                    y2 = centerY + height / 2;
+                }
+                shape.X1 = x1; shape.Y1 = y1;
+                shape.X2 = x2; shape.Y2 = y2;
+            }
+            else
+            {
+                shape.X1 = centerX - width / 2;
+                shape.Y1 = centerY - height / 2;
+                shape.X2 = centerX + width / 2;
+                shape.Y2 = centerY + height / 2;
+            }
+
+            return shape;
+        }
+        return null;
+    }
+
+    private static ImageItem? DecodeMedia(Dictionary<string, object> obj)
+    {
+        if (!obj.TryGetValue("mediaId", out var mid)) return null;
+        string mediaId = Convert.ToString(mid) ?? "";
+        if (string.IsNullOrEmpty(mediaId)) return null;
+
+        byte[] data;
+        try
+        {
+            // mediaId 是 base64 截取的前32字符，需要还原
+            var padded = mediaId + "======"; // 补充 padding
+            data = Convert.FromBase64String(padded.Substring(0, Math.Min(32, padded.Length)));
+        }
+        catch
+        {
+            return null;
+        }
+
+        if (!obj.TryGetValue("transform", out var tr) || tr is not Dictionary<string, object> tf) return null;
+
+        double x = 0, y = 0, w = 100, h = 100;
+        if (tf.TryGetValue("centerX", out var cxc)) x = Convert.ToDouble(cxc) - w / 2;
+        if (tf.TryGetValue("centerY", out var cyc)) y = Convert.ToDouble(cyc) - h / 2;
+
+        return new ImageItem
+        {
+            X = x, Y = y, Width = w, Height = h, Data = data,
+        };
     }
 
     private async void OnInsertImageClick(object? sender, RoutedEventArgs e)
@@ -1454,6 +1951,9 @@ public partial class MainWindow : Window
                 case Key.OemMinus:
                     Board.ZoomBy(0.8);
                     e.Handled = true;
+                    return;
+                case Key.D:
+                    if (shift) { Board.CloneSelection(); e.Handled = true; }
                     return;
             }
 

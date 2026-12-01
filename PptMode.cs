@@ -54,23 +54,47 @@ internal static class PptInterop
         return false;
     }
 
-    /// <summary>检测到正在放映时返回 true，并给出当前幻灯片页码（1 基）。</summary>
-    public static bool TryGetSlideShow(out int slideIndex)
+    /// <summary>检测到正在放映时返回 true，并给出当前幻灯片页码（1 基）与总页数。</summary>
+    public static bool TryGetSlideShow(out int slideIndex, out int slideCount)
     {
         slideIndex = 0;
+        slideCount = 0;
         if (!TryGetView(out var view)) return false;
 
         try
         {
             dynamic v = view!;
             slideIndex = (int)v.Slide.SlideIndex;
-            return slideIndex > 0;
+            if (slideIndex <= 0) return false;
+
+            // SlideShowView.Parent = SlideShowWindow，Presentation.Slides.Count 为放映总页数；
+            // 个别版本 COM 层级不同，退回 Slide.Parent 再取一次。
+            try
+            {
+                slideCount = (int)v.Parent.Presentation.Slides.Count;
+            }
+            catch
+            {
+                try
+                {
+                    slideCount = (int)v.Slide.Parent.Slides.Count;
+                }
+                catch
+                {
+                    slideCount = 0;
+                }
+            }
+
+            return true;
         }
         catch
         {
             return false;
         }
     }
+
+    /// <summary>检测到正在放映时返回 true，并给出当前幻灯片页码（1 基）。</summary>
+    public static bool TryGetSlideShow(out int slideIndex) => TryGetSlideShow(out slideIndex, out _);
 
     /// <summary>控制放映：下一页。</summary>
     public static void NextSlide() => InvokeView(v => v.Next());
@@ -101,6 +125,13 @@ internal sealed class PptWatcher : IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(1000) };
     private bool _inShow;
     private int _slide;
+    private int _slideCount;
+
+    /// <summary>当前放映页码（1 基）。</summary>
+    public int CurrentSlide => _slide;
+
+    /// <summary>本次放映总页数。</summary>
+    public int SlideCount => _slideCount;
 
     /// <summary>进入放映，参数为当前幻灯片页码。</summary>
     public event EventHandler<int>? SlideShowStarted;
@@ -122,10 +153,12 @@ internal sealed class PptWatcher : IDisposable
 
     private void OnTick(object? sender, EventArgs e)
     {
-        bool inShow = PptInterop.TryGetSlideShow(out int slide);
+        bool inShow = PptInterop.TryGetSlideShow(out int slide, out int count);
 
         if (inShow)
         {
+            _slideCount = count;
+
             if (!_inShow)
             {
                 _inShow = true;
@@ -141,6 +174,8 @@ internal sealed class PptWatcher : IDisposable
         else if (_inShow)
         {
             _inShow = false;
+            _slide = 0;
+            _slideCount = 0;
             SlideShowEnded?.Invoke(this, EventArgs.Empty);
         }
     }
