@@ -511,7 +511,7 @@
 
             <Button x:Name="SelectButton" Classes="tool" Tag="Select" Click="OnToolClick">
               <StackPanel>
-                <TextBlock Classes="icon" Text="&#xE8B3;" />
+                <TextBlock Classes="icon" Text="&#xE8B0;" />
                 <TextBlock Classes="label" Text="选择" />
               </StackPanel>
             </Button>

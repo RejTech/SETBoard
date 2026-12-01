@@ -181,7 +181,7 @@ internal sealed class DesktopAnnotationWindow : Window
         AddTool(tools, "\uE70F", "画笔", BoardTool.Pen);
         AddTool(tools, "\uE7E6", "荧光笔", BoardTool.Highlighter);
         AddTool(tools, "\uE75C", "橡皮", BoardTool.Eraser);
-        AddTool(tools, "\uE8B3", "选择", BoardTool.Select);
+        AddTool(tools, "\uE8B0", "选择", BoardTool.Select);
         AddTool(tools, "\uE790", "填色", BoardTool.Fill);
 
         // 图形工具收进二级菜单，与主窗口一致
