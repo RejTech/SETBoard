@@ -408,7 +408,7 @@ internal sealed class DesktopAnnotationWindow : Window
 
         foreach (var panel in new[] { _shapePanel, _inkPanel, _barShell })
         {
-            panel.Background = AppTheme.GetBrush("BarBgBrush");
+            panel.Background = AppTheme.GetBrush("AnnotBarBgBrush");
             panel.BorderBrush = AppTheme.GetBrush("BarBorderBrush");
         }
     }

@@ -69,6 +69,8 @@ internal static class AppTheme
 
         // 桌面浮窗 / 批注工具条
         ["BarBgBrush"] = (Color.Parse("#F21D2A34"), Color.Parse("#F2F9FCFE")),
+        // 桌面批注 / PPT 中央工具栏：比浮窗更通透一点，减少对画面遮挡
+        ["AnnotBarBgBrush"] = (Color.Parse("#D91D2A34"), Color.Parse("#D9F9FCFE")),
         ["BarBorderBrush"] = (Color.Parse("#2E3D48"), Color.Parse("#C9D6E0")),
         ["NavBgBrush"] = (Color.Parse("#991D2A34"), Color.Parse("#E6F4F8FB")),
         ["NavBorderBrush"] = (Color.Parse("#2E3D48"), Color.Parse("#C9D6E0")),
