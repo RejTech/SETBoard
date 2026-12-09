@@ -18,6 +18,7 @@ internal sealed class DesktopInkBar : Window
 {
     public event EventHandler? AnnotateRequested;
     public event EventHandler? RestoreRequested;
+    public event EventHandler? VisualizerRequested;
 
     private readonly Border _shell;
 
@@ -36,6 +37,8 @@ internal sealed class DesktopInkBar : Window
 
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         panel.Children.Add(InkUi.CreateIconButton("\uE70F", "桌面批注", () => AnnotateRequested?.Invoke(this, EventArgs.Empty)));
+        panel.Children.Add(InkUi.CreateDivider());
+        panel.Children.Add(InkUi.CreateIconButton("\uEA49", "视频展台", () => VisualizerRequested?.Invoke(this, EventArgs.Empty)));
         panel.Children.Add(InkUi.CreateIconButton("\uE7C3", "返回白板", () => RestoreRequested?.Invoke(this, EventArgs.Empty)));
 
         _shell = new Border

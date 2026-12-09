@@ -219,8 +219,14 @@ function New-Shortcut($path, $target, $arguments, $workdir) {
 
 Write-Step 'Creating shortcuts'
 $desktop = [Environment]::GetFolderPath('Desktop')
+
+# 白板主程序快捷方式
 New-Shortcut (Join-Path $desktop 'SETBoard.lnk') $ExePath '' $InstallDir
 Write-Ok 'Desktop shortcut created.'
+
+# 视频展台快捷方式（带 --visualizer 参数）
+New-Shortcut (Join-Path $desktop 'SETBoard 视频展台.lnk') $ExePath '--visualizer' $InstallDir
+Write-Ok 'Visualizer shortcut created: SETBoard 视频展台.'
 
 $startup = [Environment]::GetFolderPath('Startup')
 New-Shortcut (Join-Path $startup 'SETBoard.lnk') $ExePath '--float' $InstallDir

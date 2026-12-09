@@ -565,6 +565,14 @@
               </StackPanel>
             </Button>
 
+            <!-- 视频展台 -->
+            <Button x:Name="VisualizerButton" Classes="tool" Click="OnVisualizerClick">
+              <StackPanel>
+                <TextBlock Classes="icon" Text="&#xEA49;" />
+                <TextBlock Classes="label" Text="视频展台" />
+              </StackPanel>
+            </Button>
+
             <Button x:Name="FillButton" Classes="tool" Tag="Fill" Click="OnToolClick">
               <StackPanel>
                 <Path Classes="icon" Data="M9.2 3.4l7.4 7.4-5.6 5.6a2.2 2.2 0 0 1-3.1 0l-4.3-4.3a2.2 2.2 0 0 1 0-3.1z M13 5.3L7.4 10.9 M19.3 14.1c1.1 1.5 1.9 2.7 1.9 3.6a1.9 1.9 0 0 1-3.8 0c0-.9.8-2.1 1.9-3.6z" />
