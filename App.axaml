@@ -6,6 +6,20 @@
   <Application.Styles>
     <SimpleTheme />
 
+    <!-- 触屏优化：加粗滑块轨道与拖拽圆点，方便手指操作 -->
+    <Style Selector="Slider /template/ Border#TrackBackground">
+      <Setter Property="Height" Value="8" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Slider /template/ Thumb">
+      <Setter Property="MinWidth" Value="30" />
+      <Setter Property="MinHeight" Value="30" />
+    </Style>
+    <Style Selector="Slider /template/ Thumb /template/ Ellipse">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+    </Style>
+
     <!-- 桌面浮窗 / 批注工具条：深色、浅色模式共用一套样式，换主题自动刷新 -->
     <Style Selector="Button.inkchrome">
       <Setter Property="Width" Value="38" />

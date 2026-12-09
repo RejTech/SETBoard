@@ -242,7 +242,8 @@ internal sealed class DesktopAnnotationWindow : Window
             Minimum = 1,
             Maximum = 16,
             Value = _board.InkWidth,
-            Width = 88,
+            Width = 120,
+            Height = 34,
             VerticalAlignment = VerticalAlignment.Center,
         };
         ToolTip.SetTip(widthSlider, "笔迹粗细");
@@ -279,7 +280,8 @@ internal sealed class DesktopAnnotationWindow : Window
             Minimum = 6,
             Maximum = 48,
             Value = _board.EraserSize,
-            Width = 150,
+            Width = 180,
+            Height = 34,
             VerticalAlignment = VerticalAlignment.Center,
         };
         eraserSlider.ValueChanged += (_, e) => _board.SetEraserSize(e.NewValue);
