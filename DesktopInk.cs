@@ -106,6 +106,7 @@ internal sealed class DesktopAnnotationWindow : Window
     private readonly StackPanel _eraserRow;
     private readonly Button _shapeToggle;
     private readonly Button _passThroughButton;
+    private readonly Control[] _pptHiddenControls; // PPT 模式下隐藏的工具
     private RawPointerInput? _rawInput;
     private bool _passThrough;
     private BoardTool _currentTool = BoardTool.Pen;
@@ -191,10 +192,12 @@ internal sealed class DesktopAnnotationWindow : Window
         tools.Children.Add(_shapeToggle);
 
         // 班级联动：手机扫码翻页 / 上传照片
-        tools.Children.Add(InkUi.CreateIconButton(
-            "\uE8EA", "班级联动", () => LinkRequested?.Invoke(this, EventArgs.Empty)));
+        var linkButton = InkUi.CreateIconButton(
+            "\uE8EA", "班级联动", () => LinkRequested?.Invoke(this, EventArgs.Empty));
+        tools.Children.Add(linkButton);
 
-        tools.Children.Add(InkUi.CreateDivider());
+        var midDivider = InkUi.CreateDivider();
+        tools.Children.Add(midDivider);
 
         _undoButton = InkUi.CreateIconButton("\uE7A7", "撤销", _board.Undo);
         _redoButton = InkUi.CreateIconButton("\uE7A6", "重做", _board.Redo);
@@ -206,6 +209,19 @@ internal sealed class DesktopAnnotationWindow : Window
             if (_pptMode) PptInterop.ExitSlideShow(); // 退出批注时自动结束放映
             Close();
         }));
+
+        // PPT 模式精简工具栏：只保留 穿透 / 画笔 / 橡皮 / 清除 / 退出，减少对幻灯片的遮挡
+        _pptHiddenControls = new Control[]
+        {
+            _toolButtons[BoardTool.Highlighter],
+            _toolButtons[BoardTool.Select],
+            _toolButtons[BoardTool.Fill],
+            _shapeToggle,
+            linkButton,
+            midDivider,
+            _undoButton,
+            _redoButton,
+        };
 
         // 颜色 / 粗细 / 预览收进二级面板，与白板一致
         _inkRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -345,11 +361,8 @@ internal sealed class DesktopAnnotationWindow : Window
         // 底部工具栏区域不接收笔迹，避免笔迹从半透明面板下透出
         _hint.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Visual.BoundsProperty)
-            {
-                LayoutBarWindow();
-                UpdateInkExclusions();
-            }
+            // 尺寸变化统一走 LayoutBarWindow：合并到布局完成后定位并刷新禁区
+            if (e.Property == Visual.BoundsProperty) LayoutBarWindow();
         };
 
         KeyDown += (_, e) =>
@@ -433,12 +446,23 @@ internal sealed class DesktopAnnotationWindow : Window
 
     private void ToggleShapePanel() => SetShapePanelVisible(!_shapePanel.IsVisible);
 
-    /// <summary>PPT 模式：锁定缩放和平移，显示两侧翻页按钮。</summary>
+    /// <summary>PPT 模式：锁定缩放和平移，显示两侧翻页按钮，工具栏精简为穿透/笔/橡皮/清除/退出。</summary>
     public void SetPptMode(bool enabled)
     {
         _pptMode = enabled;
         _board.ZoomLocked = enabled;
         if (enabled) _board.ResetView(); // 笔迹与幻灯片保持屏幕对齐
+
+        foreach (var control in _pptHiddenControls) control.IsVisible = !enabled;
+
+        if (enabled)
+        {
+            // 若当前是图形/填色等已隐藏的工具，退回画笔；并收起二级面板，避免遮挡
+            if (_currentTool is not (BoardTool.Pen or BoardTool.Eraser)) SetTool(BoardTool.Pen);
+            SetPanelVisible(_inkPanel, false);
+            SetPanelVisible(_shapePanel, false);
+        }
+
         UpdatePageNav();
     }
 
@@ -637,13 +661,13 @@ internal sealed class DesktopAnnotationWindow : Window
         foreach (var (shapeTool, _, _) in ShapeItems) isShape |= shapeTool == tool;
         InkUi.SetActive(_shapeToggle, isShape);
 
-        // 二级面板：书写等工具显示颜色/粗细，橡皮显示大小，选择收起
+        // 二级面板：书写等工具显示颜色/粗细，橡皮显示大小，选择收起；PPT 精简模式下全部收起
         bool isEraser = tool == BoardTool.Eraser;
         bool wantsInk = !isEraser && tool != BoardTool.Select;
         _inkRow.IsVisible = wantsInk;
         _eraserRow.IsVisible = isEraser;
-        SetPanelVisible(_inkPanel, wantsInk || isEraser);
-        if (!wantsInk) SetPanelVisible(_shapePanel, false);
+        SetPanelVisible(_inkPanel, !_pptMode && (wantsInk || isEraser));
+        if (!wantsInk || _pptMode) SetPanelVisible(_shapePanel, false);
     }
 
     private readonly Dictionary<Control, int> _panelTokens = new();
@@ -729,20 +753,42 @@ internal sealed class DesktopAnnotationWindow : Window
         _board.SetInkExclusions(new[] { new Rect(local.Value.X, local.Value.Y, size.Width, size.Height) });
     }
 
-    /// <summary>工具栏窗口在屏幕底部居中（尺寸随二级面板展开变化）。</summary>
+    private bool _barLayoutQueued;
+    private PixelPoint _lastBarPosition = new(-1, -1);
+
+    /// <summary>
+    /// 工具栏窗口固定锚定在屏幕底部居中。
+    /// 二级面板展开会改变窗口尺寸：合并到布局完成后只定位一次，位置没变就不动窗口，
+    /// 避免点击工具时用未稳定的尺寸反复移动窗口造成闪烁。
+    /// </summary>
     private void LayoutBarWindow()
     {
-        if (_barWindow is null) return;
-        var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
-        if (screen is null) return;
+        if (_barWindow is null || _barLayoutQueued) return;
+        _barLayoutQueued = true;
 
-        // 用窗口自身缩放与实测尺寸，避免多屏 / DPI 下定位偏移
-        double scale = _barWindow.RenderScaling;
-        if (scale < 0.01) scale = 1;
-        var area = screen.Bounds;
-        _barWindow.Position = new PixelPoint(
-            area.X + (area.Width - (int)(_barWindow.ClientSize.Width * scale)) / 2,
-            area.Y + area.Height - (int)(_barWindow.ClientSize.Height * scale));
+        Dispatcher.UIThread.Post(() =>
+        {
+            _barLayoutQueued = false;
+            if (_barWindow is null) return;
+            var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
+            if (screen is null) return;
+
+            // 用窗口自身缩放与实测尺寸，避免多屏 / DPI 下定位偏移
+            double scale = _barWindow.RenderScaling;
+            if (scale < 0.01) scale = 1;
+            var area = screen.Bounds;
+            var target = new PixelPoint(
+                area.X + (area.Width - (int)(_barWindow.ClientSize.Width * scale)) / 2,
+                area.Y + area.Height - (int)(_barWindow.ClientSize.Height * scale));
+
+            // 底部锚定：面板向上展开，工具条本身的屏幕位置保持不变
+            if (target != _lastBarPosition)
+            {
+                _lastBarPosition = target;
+                _barWindow.Position = target;
+            }
+            UpdateInkExclusions();
+        }, DispatcherPriority.Loaded);
     }
 
     protected override void OnOpened(EventArgs e)
@@ -757,11 +803,7 @@ internal sealed class DesktopAnnotationWindow : Window
         Height = area.Height / screen.Scaling;
         _rawInput ??= RawPointerInput.Attach(this, OnRawPointerSample);
         _barWindow?.Show();
-        Dispatcher.UIThread.Post(() =>
-        {
-            LayoutBarWindow();
-            UpdateInkExclusions();
-        }, Avalonia.Threading.DispatcherPriority.Loaded);
+        LayoutBarWindow(); // 内部已合并到布局完成后定位并刷新笔迹禁区
     }
 
     protected override void OnClosed(EventArgs e)
