@@ -10,7 +10,7 @@ irm https://rejtech.github.io/SETBoard/install.ps1 | iex
 
 脚本会自动完成（**下载预构建二进制包**）：
 
-1. 检测 **.NET 9 运行时**（自包含包自带运行时；若系统有运行时会提示建议安装）
+1. 检测 **.NET 10 运行时**（自包含包自带运行时；若系统有运行时会提示建议安装）
 2. 下载预构建 zip（gh-proxy 优先 → jsdelivr 回退 → GitHub 直连），带下载进度条
 3. 解压到 `%LOCALAPPDATA%\SETBoard`
 4. 创建**桌面快捷方式**（浮窗模式 `--float`）
@@ -52,7 +52,7 @@ irm https://rejtech.github.io/SETBoard/uninstall.ps1 | iex
 
 自动完成：通知守护进程允许退出 → 结束主进程与守护进程 → 删除桌面/启动快捷方式 → 删除安装目录。
 
-**保留不动**：.NET 9 运行时、你自己保存的 `.setb` 白板文件。
+**保留不动**：.NET 10 运行时、你自己保存的 `.setb` 白板文件。
 
 ## 开机自启管理
 

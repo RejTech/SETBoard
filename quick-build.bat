@@ -2,18 +2,18 @@
 setlocal
 set "DOTNET_EXE="
 if exist "%USERPROFILE%\.dotnet\dotnet.exe" (
-    "%USERPROFILE%\.dotnet\dotnet.exe" --list-sdks | findstr /r "^9\." >nul 2>&1
+    "%USERPROFILE%\.dotnet\dotnet.exe" --list-sdks | findstr /r "^10\." >nul 2>&1
     if not errorlevel 1 set "DOTNET_EXE=%USERPROFILE%\.dotnet\dotnet.exe"
 )
 if not defined DOTNET_EXE (
     where dotnet >nul 2>&1
     if not errorlevel 1 (
-        dotnet --list-sdks | findstr /r "^9\." >nul 2>&1
+        dotnet --list-sdks | findstr /r "^10\." >nul 2>&1
         if not errorlevel 1 set "DOTNET_EXE=dotnet"
     )
 )
 if not defined DOTNET_EXE (
-    echo .NET 9 SDK not found. Install it and try again.
+    echo .NET 10 SDK not found. Install it and try again.
     goto :failed
 )
 

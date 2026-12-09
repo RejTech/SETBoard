@@ -215,8 +215,8 @@
 
     <!-- 笔迹粗细滑块 -->
     <Style Selector="Slider.inksize">
-      <Setter Property="Width" Value="180" />
-      <Setter Property="Height" Value="40" />
+      <Setter Property="Width" Value="150" />
+      <Setter Property="Height" Value="28" />
       <Setter Property="Margin" Value="12,0,16,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="TickFrequency" Value="0" />
@@ -469,11 +469,11 @@
           <StackPanel Spacing="2" Margin="14,4">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <TextBlock Text="橡皮大小" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" FontSize="13" />
-              <Slider x:Name="EraserSizeSlider" Minimum="6" Maximum="48" Value="14" Width="200" Height="40" />
+              <Slider x:Name="EraserSizeSlider" Minimum="6" Maximum="48" Value="14" Width="180" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="10">
               <TextBlock Text="滑动清空本页" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" FontSize="13" />
-              <Slider x:Name="ClearPageSlider" Minimum="0" Maximum="100" Value="0" Width="230" Height="40" />
+              <Slider x:Name="ClearPageSlider" Minimum="0" Maximum="100" Value="0" Width="210" />
               <TextBlock Text="→" Foreground="#FFB900" VerticalAlignment="Center" FontSize="19" />
             </StackPanel>
           </StackPanel>

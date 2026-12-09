@@ -3,7 +3,7 @@
 ## 环境准备
 
 - Windows 10/11（开发）
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ## 本地运行
 
@@ -24,7 +24,7 @@ dotnet publish SETBoard.csproj `
   -o publish
 ```
 
-产物：`publish\SETBoard.exe`（图标等 Avalonia 资源已内嵌，单文件即可运行；目标机器需 .NET 9 运行时，自包含包则无需）。
+产物：`publish\SETBoard.exe`（图标等 Avalonia 资源已内嵌，单文件即可运行；目标机器需 .NET 10 运行时，自包含包则无需）。
 
 ## 版本号
 
@@ -40,6 +40,6 @@ dotnet publish SETBoard.csproj `
 ## 官网与安装脚本
 
 - `Page/` 目录即 GitHub Pages 站点（https://rejtech.github.io/SETBoard/）
-- `Page/install.ps1`：一键安装脚本——安装 .NET 9 SDK → 下载源码 zip（Gitee 优先，GitHub 回退）→ 本地 `dotnet publish` 构建 → 创建快捷方式与自启
+- `Page/install.ps1`：一键安装脚本——安装 .NET 10 SDK → 下载源码 zip（Gitee 优先，GitHub 回退）→ 本地 `dotnet publish` 构建 → 创建快捷方式与自启
 - `Page/uninstall.ps1`：一键卸载脚本，输出统一英文（避免 PowerShell 5.1 管道中文乱码）
 - 发布安装脚本更新后无需发版，Pages 更新即生效

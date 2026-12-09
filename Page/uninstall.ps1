@@ -4,7 +4,7 @@
 #
 # Steps: stop SETBoard and its watchdog -> remove the desktop and startup
 # shortcuts -> delete the install directory. Saved whiteboard files and
-# the .NET 9 runtime are left untouched.
+# the .NET 10 runtime are left untouched.
 # Output is English-only to stay safe under irm | iex on PowerShell 5.1.
 
 $ErrorActionPreference = 'Stop'
@@ -66,14 +66,14 @@ else {
 }
 
 Write-Step 'Done'
-Write-Host '  .NET 9 was left installed (other apps may depend on it).'
+Write-Host '  .NET 10 was left installed (other apps may depend on it).'
 Write-Host '  Your saved whiteboard files were not touched.'
 
 # Pop a final message so the window does not just disappear.
 try {
     Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
     [void][System.Windows.Forms.MessageBox]::Show(
-        "SETBoard has been uninstalled.`n`nYour saved whiteboard (.setb) files and the .NET 9 runtime were kept.",
+        "SETBoard has been uninstalled.`n`nYour saved whiteboard (.setb) files and the .NET 10 runtime were kept.",
         'SETBoard uninstaller',
         [System.Windows.Forms.MessageBoxButtons]::OK,
         [System.Windows.Forms.MessageBoxIcon]::Information)

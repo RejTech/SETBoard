@@ -2,7 +2,7 @@
 
 面向触屏教学设备的轻量白板软件，由 **Swift Education Technology（迅教科技）** 开发。
 
-基于 [Avalonia](https://avaloniaui.net/) 11 + .NET 9，针对电子白板、触控一体机的笔类与手指输入做了专门优化。
+基于 [Avalonia](https://avaloniaui.net/) 11 + .NET 10，针对电子白板、触控一体机的笔类与手指输入做了专门优化。
 
 ## 功能
 
@@ -34,16 +34,16 @@
 
 **应用**
 
-- “更多 → 关于 SETBoard”支持检查更新、一键卸载与重新安装；卸载会自动下载并运行官方卸载脚本，删除程序、桌面快捷方式和开机自启，保留已保存的 `.setb` 白板文件与 .NET 9 运行时；重新安装则先静默卸载，再自动下载安装脚本重建并装回最新版
+- “更多 → 关于 SETBoard”支持检查更新、一键卸载与重新安装；卸载会自动下载并运行官方卸载脚本，删除程序、桌面快捷方式和开机自启，保留已保存的 `.setb` 白板文件与 .NET 10 运行时；重新安装则先静默卸载，再自动下载安装脚本重建并装回最新版
 
 ## 环境要求
 
 - Windows 10 / 11（触屏直读依赖 Win32 `WM_POINTER` / `WM_TOUCH`）
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ## 构建与运行
 
-Windows 下可双击根目录的 `quick-build.bat` 快速构建 Debug 版，输出位于 `artifacts/quick-build/SETBoard.exe`。脚本优先使用 `%USERPROFILE%\.dotnet\dotnet.exe` 中的 .NET 9 SDK，未找到时再检查 PATH；构建结果会停留在窗口中，便于查看错误。
+Windows 下可双击根目录的 `quick-build.bat` 快速构建 Debug 版，输出位于 `artifacts/quick-build/SETBoard.exe`。脚本优先使用 `%USERPROFILE%\.dotnet\dotnet.exe` 中的 .NET 10 SDK，未找到时再检查 PATH；构建结果会停留在窗口中，便于查看错误。
 
 ```bash
 dotnet build

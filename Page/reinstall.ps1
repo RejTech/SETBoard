@@ -6,7 +6,7 @@
 # Steps: stop SETBoard and its watchdog -> remove the shortcuts and the
 # install directory silently -> download install.ps1 and run it, which
 # rebuilds and reinstalls the latest version. Saved whiteboard files and
-# the .NET 9 runtime are left untouched.
+# the .NET 10 runtime are left untouched.
 # Output is English-only to stay safe under irm | iex on PowerShell 5.1.
 
 $ErrorActionPreference = 'Stop'

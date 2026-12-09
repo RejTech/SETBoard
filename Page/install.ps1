@@ -2,7 +2,7 @@
 # Usage (PowerShell):
 #   irm https://rejtech.github.io/SETBoard/install.ps1 | iex
 #
-# Steps: check .NET 9 runtime -> download zip from GitHub Releases
+# Steps: check .NET 10 runtime -> download zip from GitHub Releases
 #       (gh-proxy / jsdelivr mirror first, GitHub fallback) -> extract ->
 #       create shortcuts -> launch.
 # Output is English-only so the script stays safe when piped through irm | iex
@@ -142,9 +142,9 @@ Write-Host ''
 Write-Host '  SETBoard installer (pre-built binary)' -ForegroundColor Yellow
 Write-Host '  Touch whiteboard for classrooms - https://github.com/RejTech/SETBoard'
 
-# ------------------------------------------------------------- Check .NET 9 Runtime
+# ------------------------------------------------------------- Check .NET 10 Runtime
 # The self-contained build bundles the runtime, but a quick check is still useful.
-Write-Step 'Checking .NET 9 Runtime'
+Write-Step 'Checking .NET 10 Runtime'
 $dotnetExe = $null
 foreach ($p in @(
     "$env:USERPROFILE\.dotnet\dotnet.exe",
@@ -156,7 +156,7 @@ foreach ($p in @(
 if ($dotnetExe) {
     Write-Ok ".NET runtime found: $($dotnetExe)"
 } else {
-    Write-Warn '.NET 9 runtime not found — the self-contained build includes it, but having a system runtime is recommended.'
+    Write-Warn '.NET 10 runtime not found — the self-contained build includes it, but having a system runtime is recommended.'
 }
 
 # ------------------------------------------------------------- Stop running app
