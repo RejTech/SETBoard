@@ -15,7 +15,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MessagePack;
 using SETBoard.Board;
-using SETBoard.Visualizer;
 
 namespace SETBoard;
 
@@ -948,21 +947,6 @@ public partial class MainWindow : Window
         _mobileDialog.Show();
     }
 
-    /// <summary>打开视频展台。</summary>
-    private void OnVisualizerClick(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var viz = new VisualizerWindow();
-            viz.Show();
-            ShowToast("已打开视频展台");
-        }
-        catch (Exception ex)
-        {
-            ShowToast($"打开视频展台失败：{ex.Message}");
-        }
-    }
-
     private void OnUndoClick(object? sender, RoutedEventArgs e) => Board.Undo();
 
     private void OnRedoClick(object? sender, RoutedEventArgs e) => Board.Redo();
@@ -1117,7 +1101,6 @@ public partial class MainWindow : Window
         var bar = new DesktopInkBar();
         bar.AnnotateRequested += (_, _) => OpenAnnotation();
         bar.RestoreRequested += (_, _) => RestoreMainWindow();
-        bar.VisualizerRequested += (_, _) => OnVisualizerClick(null, new RoutedEventArgs());
         return bar;
     }
 

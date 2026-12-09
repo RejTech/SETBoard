@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using SETBoard.Visualizer;
 
 namespace SETBoard;
 
@@ -20,21 +19,6 @@ public partial class App : Application
             bool floating = (desktop.Args ?? Array.Empty<string>()).Any(arg =>
                 arg.Equals("--float", StringComparison.OrdinalIgnoreCase) ||
                 arg.Equals("--mini", StringComparison.OrdinalIgnoreCase));
-
-            // --visualizer / --camera：进入视频展台模式（独立实例，不走单实例锁）
-            bool visualizerMode = (desktop.Args ?? Array.Empty<string>()).Any(arg =>
-                arg.Equals("--visualizer", StringComparison.OrdinalIgnoreCase) ||
-                arg.Equals("--camera", StringComparison.OrdinalIgnoreCase));
-
-            if (visualizerMode)
-            {
-                var vizWindow = new VisualizerWindow();
-                desktop.MainWindow = vizWindow;
-                // 视频展台不走单实例锁，允许独立启动
-                Watchdog.Start();
-                base.OnFrameworkInitializationCompleted();
-                return;
-            }
 
             // 已有实例在运行：正常启动则唤醒其白板主界面，浮窗启动则忽略本次
             if (!SingleInstance.TryAcquire())
