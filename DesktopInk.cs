@@ -118,6 +118,9 @@ internal sealed class DesktopAnnotationWindow : Window
     private readonly Window _inkPanelWindow;   // 颜色/粗细面板独立窗口
     private readonly Window _shapePanelWindow; // 图形面板独立窗口
     private readonly Dictionary<Control, Window> _panelWindows = new();
+    private bool _barCollapsed;              // 工具条是否已向下收起出屏幕
+    private Window? _restoreWindow;          // 收起后留在屏幕底部居中的恢复按钮
+    private DispatcherTimer? _barSlideTimer; // 工具条收起/展开的位移动画
 
     /// <summary>点击「班级联动」：由主窗口弹出连接二维码。</summary>
     public event EventHandler? LinkRequested;
@@ -207,6 +210,7 @@ internal sealed class DesktopAnnotationWindow : Window
         tools.Children.Add(_undoButton);
         tools.Children.Add(_redoButton);
         tools.Children.Add(InkUi.CreateIconButton("\uE74D", "清除", _board.ClearBoard));
+        tools.Children.Add(InkUi.CreateIconButton("\uE70D", "收起", () => CollapseBar()));
         tools.Children.Add(InkUi.CreateIconButton("\uE7E8", "退出", () =>
         {
             if (_pptMode) PptInterop.ExitSlideShow(); // 退出批注时自动结束放映
@@ -366,6 +370,9 @@ internal sealed class DesktopAnnotationWindow : Window
         _inkPanelWindow.SizeChanged += (_, _) => LayoutPanelWindow(_inkPanelWindow, _inkPanel);
         _shapePanelWindow.SizeChanged += (_, _) => LayoutPanelWindow(_shapePanelWindow, _shapePanel);
 
+        // 收起工具条后，屏幕底部居中留一个恢复按钮（仅收起态可见）
+        _restoreWindow = CreateRestoreWindow();
+
         // 与白板一致：点击画布任意处，自动收起颜色/粗细等二级面板
         _board.AddHandler(PointerPressedEvent, (_, _) =>
         {
@@ -431,6 +438,7 @@ internal sealed class DesktopAnnotationWindow : Window
         _nextNavWindow.RequestedThemeVariant = AppTheme.Variant;
         _inkPanelWindow.RequestedThemeVariant = AppTheme.Variant;
         _shapePanelWindow.RequestedThemeVariant = AppTheme.Variant;
+        if (_restoreWindow is not null) _restoreWindow.RequestedThemeVariant = AppTheme.Variant;
 
         foreach (var panel in new[] { _shapePanel, _inkPanel, _barShell })
         {
@@ -812,7 +820,7 @@ internal sealed class DesktopAnnotationWindow : Window
     /// <summary>把工具栏窗口的屏幕矩形登记为笔迹禁区，两侧空白仍可书写。</summary>
     private void UpdateInkExclusions()
     {
-        if (_barWindow is null || !_barWindow.IsVisible || _barWindow.ClientSize.Width < 1)
+        if (_barWindow is null || !_barWindow.IsVisible || _barCollapsed || _barWindow.ClientSize.Width < 1)
         {
             _board.SetInkExclusions(null);
             return;
@@ -836,31 +844,27 @@ internal sealed class DesktopAnnotationWindow : Window
 
     /// <summary>
     /// 工具条窗口固定在屏幕底部居中。窗口只装工具条本身，尺寸仅在切换 PPT 精简模式时变化，
-    /// 点击工具不再改变其尺寸，因此不会再出现闪烁。
+    /// 点击工具不再改变其尺寸，因此不会再出现闪烁。收起态（_barCollapsed）由 CollapseBar /
+    /// RestoreBar 控制位置，这里不再重定位，避免把已滑出屏幕的工具条拉回。
     /// </summary>
     private void LayoutBarWindow()
     {
         if (_barWindow is null || _barLayoutQueued) return;
+        if (_barCollapsed) return;
         _barLayoutQueued = true;
 
         Dispatcher.UIThread.Post(() =>
         {
             _barLayoutQueued = false;
-            if (_barWindow is null) return;
-            var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
-            if (screen is null) return;
+            if (_barWindow is null || _barCollapsed) return;
 
-            double scale = _barWindow.RenderScaling;
-            if (scale < 0.01) scale = 1;
-            var area = screen.Bounds;
-            var target = new PixelPoint(
-                area.X + (area.Width - (int)Math.Ceiling(_barWindow.ClientSize.Width * scale)) / 2,
-                area.Y + area.Height - (int)Math.Ceiling(_barWindow.ClientSize.Height * scale));
+            var target = GetBarHomePosition();
+            if (target is null) return;
 
-            if (target != _lastBarPosition)
+            if (target.Value != _lastBarPosition)
             {
-                _lastBarPosition = target;
-                _barWindow.Position = target;
+                _lastBarPosition = target.Value;
+                _barWindow.Position = target.Value;
             }
 
             // 工具条位置变化后，正展开的面板跟随重定位
@@ -869,6 +873,165 @@ internal sealed class DesktopAnnotationWindow : Window
 
             UpdateInkExclusions();
         }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>工具条展开后的目标位置：屏幕底部居中。</summary>
+    private PixelPoint? GetBarHomePosition()
+    {
+        if (_barWindow is null) return null;
+        var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
+        if (screen is null) return null;
+        double scale = _barWindow.RenderScaling;
+        if (scale < 0.01) scale = 1;
+        var area = screen.Bounds;
+        return new PixelPoint(
+            area.X + (area.Width - (int)Math.Ceiling(_barWindow.ClientSize.Width * scale)) / 2,
+            area.Y + area.Height - (int)Math.Ceiling(_barWindow.ClientSize.Height * scale));
+    }
+
+    /// <summary>把工具条窗口平滑滑动到目标屏幕位置（收起 / 展开共用）。</summary>
+    private void SlideBarWindow(PixelPoint target, Action? onComplete = null)
+    {
+        if (_barWindow is null) return;
+        _barSlideTimer?.Stop();
+
+        var start = _barWindow.Position;
+        if (start == target) { onComplete?.Invoke(); return; }
+
+        const int durationMs = 180;
+        const int intervalMs = 16;
+        int totalSteps = Math.Max(1, durationMs / intervalMs);
+        int step = 0;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(intervalMs) };
+        _barSlideTimer = timer;
+        timer.Tick += (_, _) =>
+        {
+            step++;
+            double t = Math.Min(1.0, (double)step / totalSteps);
+            double ease = 1 - Math.Pow(1 - t, 3); // ease-out cubic
+            int x = start.X + (int)Math.Round((target.X - start.X) * ease);
+            int y = start.Y + (int)Math.Round((target.Y - start.Y) * ease);
+            _barWindow.Position = new PixelPoint(x, y);
+
+            if (step >= totalSteps)
+            {
+                timer.Stop();
+                _barSlideTimer = null;
+                _barWindow.Position = target;
+                onComplete?.Invoke();
+            }
+        };
+        timer.Start();
+    }
+
+    /// <summary>向下收起工具条到屏幕外，底部居中显示恢复按钮。</summary>
+    private void CollapseBar()
+    {
+        if (_barWindow is null || _barCollapsed) return;
+
+        // 收起二级面板，避免它们悬浮在屏幕外
+        SetPanelVisible(_inkPanel, false);
+        SetPanelVisible(_shapePanel, false);
+
+        var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
+        if (screen is null) return;
+        var area = screen.Bounds;
+
+        _barCollapsed = true;
+        // 整体下移到屏幕底边之外，留 2px 避免与底边像素对齐时残留一条边
+        var offScreen = new PixelPoint(_barWindow.Position.X, area.Y + area.Height + 2);
+        SlideBarWindow(offScreen, ShowRestoreButton);
+        UpdateInkExclusions();
+    }
+
+    /// <summary>从屏幕外展开工具条回到底部居中，隐藏恢复按钮。</summary>
+    private void RestoreBar()
+    {
+        if (_barWindow is null || !_barCollapsed) return;
+
+        HideRestoreButton();
+        _barCollapsed = false;
+
+        var home = GetBarHomePosition();
+        if (home is null) { LayoutBarWindow(); return; }
+        _lastBarPosition = home.Value;
+        SlideBarWindow(home.Value, () =>
+        {
+            if (_inkPanelWindow.IsVisible) LayoutPanelWindow(_inkPanelWindow, _inkPanel);
+            if (_shapePanelWindow.IsVisible) LayoutPanelWindow(_shapePanelWindow, _shapePanel);
+            UpdateInkExclusions();
+        });
+    }
+
+    /// <summary>收起态留在屏幕底部居中的恢复按钮：圆形浮钮，与两角翻页浮钮同风格。</summary>
+    private Window CreateRestoreWindow()
+    {
+        var button = new Button
+        {
+            Content = new TextBlock
+            {
+                Text = "\uE70E", // ChevronUp：向上展开工具条
+                FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                FontSize = 18,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        button.Classes.Add("inknav");
+        button.Click += (_, _) => RestoreBar();
+
+        var window = new Window
+        {
+            WindowDecorations = WindowDecorations.None,
+            CanResize = false,
+            ShowInTaskbar = false,
+            Topmost = true,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Background = Brushes.Transparent,
+            TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent },
+            Content = button,
+            Transitions = new Transitions
+            {
+                new DoubleTransition { Property = TopLevel.OpacityProperty, Duration = TimeSpan.FromMilliseconds(160), Easing = new CubicEaseOut() },
+            },
+        };
+        UiaTopmost.MakeTopmost(window);
+        return window;
+    }
+
+    private void ShowRestoreButton()
+    {
+        if (_restoreWindow is null) return;
+        if (!_restoreWindow.IsVisible)
+        {
+            _restoreWindow.Opacity = 0;
+            _restoreWindow.Show();
+            _restoreWindow.Opacity = 1;
+        }
+        // Show 后才完成测量，等 Loaded 再定位到底部居中
+        Dispatcher.UIThread.Post(LayoutRestoreWindow, DispatcherPriority.Loaded);
+    }
+
+    private void HideRestoreButton() => _restoreWindow?.Hide();
+
+    private void LayoutRestoreWindow()
+    {
+        if (_restoreWindow is null) return;
+        var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
+        if (screen is null) return;
+
+        var area = screen.Bounds;
+        double scale = _restoreWindow.RenderScaling;
+        if (scale < 0.01) scale = 1;
+        int w = (int)Math.Ceiling(_restoreWindow.Bounds.Width * scale);
+        int h = (int)Math.Ceiling(_restoreWindow.Bounds.Height * scale);
+        if (w < 1 || h < 1) return;
+
+        int margin = (int)(12 * scale);
+        _restoreWindow.Position = new PixelPoint(
+            area.X + (area.Width - w) / 2,
+            area.Y + area.Height - h - margin);
     }
 
     protected override void OnOpened(EventArgs e)
@@ -895,6 +1058,7 @@ internal sealed class DesktopAnnotationWindow : Window
         _nextNavWindow.Close();
         _inkPanelWindow.Close();
         _shapePanelWindow.Close();
+        _restoreWindow?.Close();
         _rawInput?.Dispose();
         _rawInput = null;
         base.OnClosed(e);
