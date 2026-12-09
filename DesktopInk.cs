@@ -115,6 +115,9 @@ internal sealed class DesktopAnnotationWindow : Window
     private int _slidePage = 1; // 当前幻灯片页码，翻页按钮先按它推算目标页
     private readonly Window _prevNavWindow;
     private readonly Window _nextNavWindow;
+    private readonly Window _inkPanelWindow;   // 颜色/粗细面板独立窗口
+    private readonly Window _shapePanelWindow; // 图形面板独立窗口
+    private readonly Dictionary<Control, Window> _panelWindows = new();
 
     /// <summary>点击「班级联动」：由主窗口弹出连接二维码。</summary>
     public event EventHandler? LinkRequested;
@@ -210,14 +213,13 @@ internal sealed class DesktopAnnotationWindow : Window
             Close();
         }));
 
-        // PPT 模式精简工具栏：只保留 穿透 / 画笔 / 橡皮 / 清除 / 退出，减少对幻灯片的遮挡
+        // PPT 模式精简工具栏：保留 穿透 / 画笔 / 橡皮 / 班级联动 / 清除 / 退出，减少对幻灯片的遮挡
         _pptHiddenControls = new Control[]
         {
             _toolButtons[BoardTool.Highlighter],
             _toolButtons[BoardTool.Select],
             _toolButtons[BoardTool.Fill],
             _shapeToggle,
-            linkButton,
             midDivider,
             _undoButton,
             _redoButton,
@@ -320,7 +322,8 @@ internal sealed class DesktopAnnotationWindow : Window
             Child = new StackPanel
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Children = { _shapePanel, _inkPanel, _barShell },
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Children = { _barShell }, // 二级面板改为独立窗口，工具条窗口只承载工具条
             },
         };
 
@@ -333,6 +336,7 @@ internal sealed class DesktopAnnotationWindow : Window
             CanResize = false,
             ShowInTaskbar = false,
             Topmost = true,
+            // 只承载工具条；二级面板是独立窗口，点工具不再改变本窗口尺寸
             SizeToContent = SizeToContent.WidthAndHeight,
             WindowStartupLocation = WindowStartupLocation.Manual,
             Background = Brushes.Transparent,
@@ -352,18 +356,24 @@ internal sealed class DesktopAnnotationWindow : Window
         _prevNavWindow.SizeChanged += (_, _) => LayoutNavWindows();
         _nextNavWindow.SizeChanged += (_, _) => LayoutNavWindows();
 
+        // 二级面板（颜色/粗细、图形）各自放在独立小窗口里，浮在工具条上方。
+        // 这样点工具只切换面板窗口的显隐，承载工具条的主窗口尺寸始终不变，不会闪烁。
+        _inkPanelWindow = CreatePanelWindow(_inkPanel);
+        _shapePanelWindow = CreatePanelWindow(_shapePanel);
+        _panelWindows[_inkPanel] = _inkPanelWindow;
+        _panelWindows[_shapePanel] = _shapePanelWindow;
+        // 面板窗口尺寸稳定后再校正一次位置（Show 后首次测量可能晚于 Loaded）
+        _inkPanelWindow.SizeChanged += (_, _) => LayoutPanelWindow(_inkPanelWindow, _inkPanel);
+        _shapePanelWindow.SizeChanged += (_, _) => LayoutPanelWindow(_shapePanelWindow, _shapePanel);
+
         // 与白板一致：点击画布任意处，自动收起颜色/粗细等二级面板
         _board.AddHandler(PointerPressedEvent, (_, _) =>
         {
             if (_inkPanel.IsVisible) SetPanelVisible(_inkPanel, false);
+            if (_shapePanel.IsVisible) SetPanelVisible(_shapePanel, false);
         }, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
 
         // 底部工具栏区域不接收笔迹，避免笔迹从半透明面板下透出
-        _hint.PropertyChanged += (_, e) =>
-        {
-            // 尺寸变化统一走 LayoutBarWindow：合并到布局完成后定位并刷新禁区
-            if (e.Property == Visual.BoundsProperty) LayoutBarWindow();
-        };
 
         KeyDown += (_, e) =>
         {
@@ -398,6 +408,7 @@ internal sealed class DesktopAnnotationWindow : Window
         SetTool(BoardTool.Pen);
         // 与白板一致：二级面板默认收起，点工具按钮时展开
         _inkPanel.IsVisible = false;
+        _panelsReady = true;
         UpdateColorButtons();
         UpdateWidthPreview();
         UpdateHistoryButtons();
@@ -418,6 +429,8 @@ internal sealed class DesktopAnnotationWindow : Window
         if (_barWindow is not null) _barWindow.RequestedThemeVariant = AppTheme.Variant;
         _prevNavWindow.RequestedThemeVariant = AppTheme.Variant;
         _nextNavWindow.RequestedThemeVariant = AppTheme.Variant;
+        _inkPanelWindow.RequestedThemeVariant = AppTheme.Variant;
+        _shapePanelWindow.RequestedThemeVariant = AppTheme.Variant;
 
         foreach (var panel in new[] { _shapePanel, _inkPanel, _barShell })
         {
@@ -463,6 +476,7 @@ internal sealed class DesktopAnnotationWindow : Window
             SetPanelVisible(_shapePanel, false);
         }
 
+        LayoutBarWindow(); // 精简后工具条变窄，重新居中定位
         UpdatePageNav();
     }
 
@@ -575,6 +589,46 @@ internal sealed class DesktopAnnotationWindow : Window
         _nextNavWindow.Position = new PixelPoint(area.X + area.Width - nextWidth - margin, area.Y + area.Height - height - margin);
     }
 
+    /// <summary>二级面板独立窗口：透明、无边框、置顶，尺寸随面板内容自适应。</summary>
+    private static Window CreatePanelWindow(Control content)
+    {
+        var window = new Window
+        {
+            WindowDecorations = WindowDecorations.None,
+            CanResize = false,
+            ShowInTaskbar = false,
+            Topmost = true,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Background = Brushes.Transparent,
+            TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent },
+            Content = content,
+        };
+        UiaTopmost.MakeTopmost(window);
+        return window;
+    }
+
+    /// <summary>把面板窗口水平居中地摆在工具条窗口正上方。</summary>
+    private void LayoutPanelWindow(Window window, Control panel)
+    {
+        if (_barWindow is null || !window.IsVisible) return;
+        double scale = window.RenderScaling;
+        if (scale < 0.01) scale = 1;
+
+        int pw = (int)Math.Ceiling(window.Bounds.Width * scale);
+        int ph = (int)Math.Ceiling(window.Bounds.Height * scale);
+        if (pw < 1 || ph < 1) return;
+
+        double barScale = _barWindow.RenderScaling;
+        if (barScale < 0.01) barScale = 1;
+        int barW = (int)Math.Ceiling(_barWindow.ClientSize.Width * barScale);
+
+        var barPos = _barWindow.Position;
+        window.Position = new PixelPoint(
+            barPos.X + (barW - pw) / 2,
+            barPos.Y - ph); // 面板自身有 6px 下边距，贴在工具条上方
+    }
+
     private static Button CreatePageNavButton(string glyph, Action action)
     {
         var button = new Button
@@ -632,7 +686,11 @@ internal sealed class DesktopAnnotationWindow : Window
         foreach (var pair in _toolButtons) InkUi.SetActive(pair.Value, pair.Key == _currentTool);
     }
 
-    private void SetShapePanelVisible(bool visible) => _shapePanel.IsVisible = visible;
+    private void SetShapePanelVisible(bool visible)
+    {
+        if (visible) SetPanelVisible(_inkPanel, false); // 两个面板互斥，只占一份预留高度
+        SetPanelVisible(_shapePanel, visible);
+    }
 
     private void AddColor(Panel panel, string name, uint color)
     {
@@ -661,51 +719,71 @@ internal sealed class DesktopAnnotationWindow : Window
         foreach (var (shapeTool, _, _) in ShapeItems) isShape |= shapeTool == tool;
         InkUi.SetActive(_shapeToggle, isShape);
 
-        // 二级面板：书写等工具显示颜色/粗细，橡皮显示大小，选择收起；PPT 精简模式下全部收起
+        // 二级面板：书写等工具显示颜色/粗细，橡皮显示大小，选择收起
         bool isEraser = tool == BoardTool.Eraser;
         bool wantsInk = !isEraser && tool != BoardTool.Select;
         _inkRow.IsVisible = wantsInk;
         _eraserRow.IsVisible = isEraser;
-        SetPanelVisible(_inkPanel, !_pptMode && (wantsInk || isEraser));
-        if (!wantsInk || _pptMode) SetPanelVisible(_shapePanel, false);
+        bool showInk = wantsInk || isEraser;
+        if (showInk) SetPanelVisible(_shapePanel, false); // 面板互斥
+        SetPanelVisible(_inkPanel, showInk);
+        if (!showInk) SetPanelVisible(_shapePanel, false);
     }
 
     private readonly Dictionary<Control, int> _panelTokens = new();
+    private bool _panelsReady; // 构造期间的初始 SetTool 不应弹出面板窗口
 
-    /// <summary>二级面板显隐：与白板一致的 190ms 淡入淡出 + 上浮动画。</summary>
+    /// <summary>二级面板显隐：面板放在独立窗口里，显隐只切换该小窗口，工具条主窗口尺寸不变。</summary>
     private void SetPanelVisible(Control panel, bool show)
     {
+        if (!_panelsReady)
+        {
+            panel.IsVisible = false;
+            return;
+        }
+
         int token = _panelTokens.TryGetValue(panel, out int last) ? last + 1 : 1;
         _panelTokens[panel] = token;
 
+        var window = _panelWindows.TryGetValue(panel, out var w) ? w : null;
+
         panel.Transitions ??= new Transitions
         {
-            new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(190), Easing = new CubicEaseOut() },
-            new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(190), Easing = new CubicEaseOut() },
+            new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(160), Easing = new CubicEaseOut() },
         };
 
         if (show)
         {
-            panel.RenderTransform = TransformOperations.Parse("translateY(8px)");
-            panel.Opacity = 0;
             panel.IsVisible = true;
+            panel.Opacity = 0;
+            if (window is not null && !window.IsVisible)
+            {
+                window.Opacity = 0;
+                window.Show();
+                window.Opacity = 1;
+                // Show 后窗口才完成测量，须等 Loaded 再定位，否则会被系统默认位置覆盖
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_panelTokens[panel] == token) LayoutPanelWindow(window, panel);
+                }, DispatcherPriority.Loaded);
+            }
             Dispatcher.UIThread.Post(() =>
             {
                 if (_panelTokens[panel] != token) return;
                 panel.Opacity = 1;
-                panel.RenderTransform = TransformOperations.Parse("translateY(0px)");
             }, DispatcherPriority.Render);
             return;
         }
 
         if (!panel.IsVisible) return;
         panel.Opacity = 0;
-        panel.RenderTransform = TransformOperations.Parse("translateY(6px)");
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(190) };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            if (_panelTokens[panel] == token) panel.IsVisible = false;
+            if (_panelTokens[panel] != token) return;
+            panel.IsVisible = false;
+            window?.Hide();
         };
         timer.Start();
     }
@@ -757,9 +835,8 @@ internal sealed class DesktopAnnotationWindow : Window
     private PixelPoint _lastBarPosition = new(-1, -1);
 
     /// <summary>
-    /// 工具栏窗口固定锚定在屏幕底部居中。
-    /// 二级面板展开会改变窗口尺寸：合并到布局完成后只定位一次，位置没变就不动窗口，
-    /// 避免点击工具时用未稳定的尺寸反复移动窗口造成闪烁。
+    /// 工具条窗口固定在屏幕底部居中。窗口只装工具条本身，尺寸仅在切换 PPT 精简模式时变化，
+    /// 点击工具不再改变其尺寸，因此不会再出现闪烁。
     /// </summary>
     private void LayoutBarWindow()
     {
@@ -773,20 +850,23 @@ internal sealed class DesktopAnnotationWindow : Window
             var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
             if (screen is null) return;
 
-            // 用窗口自身缩放与实测尺寸，避免多屏 / DPI 下定位偏移
             double scale = _barWindow.RenderScaling;
             if (scale < 0.01) scale = 1;
             var area = screen.Bounds;
             var target = new PixelPoint(
-                area.X + (area.Width - (int)(_barWindow.ClientSize.Width * scale)) / 2,
-                area.Y + area.Height - (int)(_barWindow.ClientSize.Height * scale));
+                area.X + (area.Width - (int)Math.Ceiling(_barWindow.ClientSize.Width * scale)) / 2,
+                area.Y + area.Height - (int)Math.Ceiling(_barWindow.ClientSize.Height * scale));
 
-            // 底部锚定：面板向上展开，工具条本身的屏幕位置保持不变
             if (target != _lastBarPosition)
             {
                 _lastBarPosition = target;
                 _barWindow.Position = target;
             }
+
+            // 工具条位置变化后，正展开的面板跟随重定位
+            if (_inkPanelWindow.IsVisible) LayoutPanelWindow(_inkPanelWindow, _inkPanel);
+            if (_shapePanelWindow.IsVisible) LayoutPanelWindow(_shapePanelWindow, _shapePanel);
+
             UpdateInkExclusions();
         }, DispatcherPriority.Loaded);
     }
@@ -803,7 +883,7 @@ internal sealed class DesktopAnnotationWindow : Window
         Height = area.Height / screen.Scaling;
         _rawInput ??= RawPointerInput.Attach(this, OnRawPointerSample);
         _barWindow?.Show();
-        LayoutBarWindow(); // 内部已合并到布局完成后定位并刷新笔迹禁区
+        LayoutBarWindow();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -813,6 +893,8 @@ internal sealed class DesktopAnnotationWindow : Window
         _barWindow = null;
         _prevNavWindow.Close();
         _nextNavWindow.Close();
+        _inkPanelWindow.Close();
+        _shapePanelWindow.Close();
         _rawInput?.Dispose();
         _rawInput = null;
         base.OnClosed(e);
