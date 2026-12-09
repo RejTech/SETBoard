@@ -963,7 +963,7 @@ internal sealed class DesktopAnnotationWindow : Window
         });
     }
 
-    /// <summary>收起态留在屏幕底部居中的恢复按钮：圆形浮钮，与两角翻页浮钮同风格。</summary>
+    /// <summary>收起态留在屏幕底部居中的恢复按钮：贴底的矩形按钮，底边与屏幕齐平。</summary>
     private Window CreateRestoreWindow()
     {
         var button = new Button
@@ -972,12 +972,12 @@ internal sealed class DesktopAnnotationWindow : Window
             {
                 Text = "\uE70E", // ChevronUp：向上展开工具条
                 FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-                FontSize = 18,
+                FontSize = 14,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        button.Classes.Add("inknav");
+        button.Classes.Add("inkrestore");
         button.Click += (_, _) => RestoreBar();
 
         var window = new Window
@@ -1028,10 +1028,9 @@ internal sealed class DesktopAnnotationWindow : Window
         int h = (int)Math.Ceiling(_restoreWindow.Bounds.Height * scale);
         if (w < 1 || h < 1) return;
 
-        int margin = (int)(12 * scale);
         _restoreWindow.Position = new PixelPoint(
             area.X + (area.Width - w) / 2,
-            area.Y + area.Height - h - margin);
+            area.Y + area.Height - h); // 贴底：底边与屏幕底边齐平
     }
 
     protected override void OnOpened(EventArgs e)

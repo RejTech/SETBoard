@@ -88,6 +88,29 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
 
+    <!-- 工具条收起后贴屏幕底边的矩形恢复按钮：顶部圆角、底边与屏幕齐平 -->
+    <Style Selector="Button.inkrestore">
+      <Setter Property="Width" Value="96" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource NavBgBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource NavBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10,10,0,0" />
+      <Setter Property="Foreground" Value="{DynamicResource NavFgBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.13" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.inkrestore:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
+    </Style>
+
     <Style Selector="TextBlock.inktext">
       <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
