@@ -821,6 +821,42 @@ public partial class MainWindow : Window
         ShowToast(light ? "已切换到浅色模式" : "已切换到深色模式");
     }
 
+    private TeachingDeskWindow? _teachingDesk;
+
+    /// <summary>全屏打开作业讲解台（含白板批注层），隐藏主界面；返回时恢复白板。</summary>
+    private void OnTeachingDeskClick(object? sender, RoutedEventArgs e)
+    {
+        if (_teachingDesk is not null)
+        {
+            _teachingDesk.Activate();
+            return;
+        }
+
+        var desk = new TeachingDeskWindow();
+        _teachingDesk = desk;
+        desk.Closed += (_, _) =>
+        {
+            _teachingDesk = null;
+            RestoreMainFromFullscreenMode();
+        };
+        Hide();
+        desk.Show();
+    }
+
+    /// <summary>退出全屏功能窗口（讲解台 / 视频展台）后，在关闭事件之后重新显示并激活白板主界面。</summary>
+    private void RestoreMainFromFullscreenMode()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_allowExit) return;
+            WindowState = WindowState.Normal;
+            Show();
+            WindowState = WindowState.FullScreen;
+            Activate();
+        }, DispatcherPriority.Background);
+    }
+
+
     private async void OnFeedbackClick(object? sender, RoutedEventArgs e)
     {
         var dialog = new FeedbackWindow();
@@ -1034,7 +1070,8 @@ public partial class MainWindow : Window
         // 主动退出：通知守护进程不要重启，并允许窗口真正关闭
         Watchdog.SignalAllowExit();
         _allowExit = true;
-        // 浮窗 / 批注层可能仍在，全部关闭后应用才会真正退出
+        // 浮窗 / 批注层 / 讲解台可能仍在，全部关闭后应用才会真正退出
+        _teachingDesk?.Close();
         _annotation?.Close();
         _inkBar?.Close();
         Close();

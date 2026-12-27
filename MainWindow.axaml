@@ -524,7 +524,7 @@
                   <Border Background="{DynamicResource FlyoutBgBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="18" Padding="14">
                     <StackPanel Spacing="12">
                       <TextBlock Text="插入内容" FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" Margin="4,0" />
-                      <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                      <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
                         <Button Grid.Row="0" Grid.Column="0" Classes="insertChoice" Click="OnShapeButtonClick">
                           <StackPanel Spacing="4" HorizontalAlignment="Center">
                             <TextBlock Text="▢" FontSize="34" HorizontalAlignment="Center" />
@@ -547,6 +547,12 @@
                           <StackPanel Spacing="4" HorizontalAlignment="Center">
                             <TextBlock Text="▧" FontSize="34" HorizontalAlignment="Center" />
                             <TextBlock Text="图片" FontSize="14" HorizontalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button Grid.Row="2" Grid.Column="0" Classes="insertChoice" Click="OnTeachingDeskClick">
+                          <StackPanel Spacing="4" HorizontalAlignment="Center">
+                            <TextBlock Text="▤" FontSize="34" HorizontalAlignment="Center" />
+                            <TextBlock Text="作业讲解台" FontSize="14" HorizontalAlignment="Center" />
                           </StackPanel>
                         </Button>
                       </Grid>
