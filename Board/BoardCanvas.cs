@@ -67,6 +67,8 @@ public sealed partial class BoardCanvas : Control
     public event EventHandler? ViewChanged;
     public event EventHandler? SelectionChanged;
     public event EventHandler? PageChanged;
+    /// <summary>使用「移动」工具或中键拖动画布时触发，参数为本次屏幕位移。</summary>
+    public event EventHandler<Vector>? Panned;
 
     public BoardDocument Document => _document;
     public UndoStack History { get; } = new();
@@ -74,6 +76,22 @@ public sealed partial class BoardCanvas : Control
     public uint InkColor { get; private set; } = 0xFFFFFFFF;
     public double InkWidth { get; private set; } = 4;
     public double Zoom => _zoom;
+    /// <summary>当前视图平移量（屏幕坐标），与笔迹渲染使用同一来源，可据此同步外部页面平移。</summary>
+    public Vector ViewOffset => _offset;
+
+    /// <summary>立即设置视图平移量（不带动画），用于外部页面与笔迹同步复位。</summary>
+    public void SetViewOffsetInstant(Vector offset) => SetViewInstant(_zoom, offset);
+
+    /// <summary>立即设置缩放与平移（不带动画），用于外部页面与笔迹同步复位。</summary>
+    public void SetViewInstant(double zoom, Vector offset)
+    {
+        _viewAnimationToken++;
+        _zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
+        _offset = offset;
+        _cameraInitialized = true;
+        ViewChanged?.Invoke(this, EventArgs.Empty);
+        InvalidateVisual();
+    }
 
     /// <summary>PPT 模式：锁定视图，禁止滚轮 / 双指手势缩放和平移。</summary>
     public bool ZoomLocked { get; set; }

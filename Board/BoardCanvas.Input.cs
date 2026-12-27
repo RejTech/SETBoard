@@ -294,6 +294,7 @@ public sealed partial class BoardCanvas
                 var delta = screen - _lastScreenPoint;
                 _offset += new Vector(delta.X, delta.Y);
                 _lastScreenPoint = screen;
+                Panned?.Invoke(this, new Vector(delta.X, delta.Y));
                 InvalidateVisual();
                 break;
             }
