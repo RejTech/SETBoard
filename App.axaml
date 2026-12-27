@@ -114,6 +114,77 @@
     <Style Selector="TextBlock.inktext">
       <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     </Style>
+
+    <!-- 作业讲解台批注工具栏：与主白板一致的图标 + 文字胶囊按钮 -->
+    <Style Selector="Button.deskTool">
+      <Setter Property="Width" Value="60" />
+      <Setter Property="Height" Value="58" />
+      <Setter Property="Padding" Value="0,7,0,5" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="29" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolFgBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" />
+          <BrushTransition Property="Foreground" Duration="0:0:0.15" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.deskTool:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolHoverFgBrush}" />
+    </Style>
+    <Style Selector="Button.deskTool:pressed">
+      <Setter Property="Background" Value="{DynamicResource ToolPressedBgBrush}" />
+    </Style>
+    <Style Selector="Button.deskTool.active">
+      <Setter Property="Background" Value="{DynamicResource ToolActiveBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolActiveFgBrush}" />
+    </Style>
+    <Style Selector="Button.deskTool.active:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ToolActiveHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.deskTool:disabled">
+      <Setter Property="Opacity" Value="0.32" />
+    </Style>
+    <Style Selector="TextBlock.deskIcon">
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="LineHeight" Value="22" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.deskLabel">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,5,0,0" />
+    </Style>
+
+    <Style Selector="Button.deskBack">
+      <Setter Property="Height" Value="46" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="23" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.13" />
+          <BrushTransition Property="Foreground" Duration="0:0:0.13" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.deskBack:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ToolHoverBgBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ToolHoverFgBrush}" />
+    </Style>
   </Application.Styles>
 
 </Application>
